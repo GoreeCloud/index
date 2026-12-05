@@ -11,10 +11,25 @@ ApplicationWindow {
     title: "GoreeCloud Index — Qt Quick preview"
     // Fit the smallest available logical monitor; never request fullscreen.
     // Sizes come from the same pure policy as GTK, with Qt's 660×488 ideal.
-    width: indexBackend.startupWidth; height: indexBackend.startupHeight
-    minimumWidth: 390; minimumHeight: 300
+    width: indexBackend.startupWidth
+    // Use the established full layout on constrained displays and at larger
+    // text preferences. No compositor-specific positioning or global hooks.
+    readonly property bool adaptivePalette: indexBackend.startupWidth >= 520
+        && indexBackend.startupHeight >= 440 && textScale <= 1.5
+    property bool suggestionsRequested: false
+    readonly property bool dialogOpen: foldersDialog.visible || themeDialog.visible
+        || consentDialog.visible || picker.visible || exclusionPicker.visible
+    readonly property bool compactIdle: adaptivePalette && !suggestionsRequested
+        && query.text.length === 0 && mode === "all" && !dialogOpen && !indexBackend.busy
+    readonly property real resultRowHeight: Math.max(48, 26 * textScale + 16)
+    height: !adaptivePalette || dialogOpen || indexBackend.busy ? indexBackend.startupHeight
+        : compactIdle ? Math.max(128, Math.round(118 * textScale))
+        : Math.min(indexBackend.startupHeight,
+            Math.max(300, 240 + Math.min(6, indexBackend.results.length) * resultRowHeight))
+    minimumWidth: 390
+    minimumHeight: adaptivePalette ? 112 : 300
     visible: true
-    flags: Qt.Window
+    flags: adaptivePalette ? Qt.Window | Qt.FramelessWindowHint : Qt.Window
 
     readonly property bool dark: indexBackend.dark
     readonly property color canvas: dark ? "#0D121D" : "#F6F7FB"
@@ -27,7 +42,7 @@ ApplicationWindow {
     readonly property color onAccent: dark ? "#003A42" : "#FFFFFF"
     readonly property color accentSurface: dark ? "#19525B" : "#C4F2F4"
     readonly property color onAccentSurface: dark ? "#D7FAFF" : "#064D58"
-    color: canvas
+    color: adaptivePalette ? "transparent" : canvas
 
     readonly property bool compact: width < 520
     // Qt's platform theme reports the user's application font point size.
@@ -51,12 +66,25 @@ ApplicationWindow {
         {label: "All", value: "all"}, {label: "Applications", value: "apps"},
         {label: "Files", value: "files"}, {label: "Actions", value: "actions"}
     ]
-    function switchMode(next) {
-        mode = next; selected = 0
+    function showSuggestions() {
+        suggestionsRequested = true; selected = 0
+        query.forceActiveFocus()
+    }
+    function collapsePalette() {
+        suggestionsRequested = false; selected = 0; mode = "all"
+        query.clear()
         indexBackend.refresh(query.text, mode)
         query.forceActiveFocus()
     }
-    function activateSelected() { if (indexBackend.results.length) indexBackend.activate(selected) }
+    function switchMode(next) {
+        suggestionsRequested = true; mode = next; selected = 0
+        indexBackend.refresh(query.text, mode)
+        query.forceActiveFocus()
+    }
+    function activateSelected() {
+        if (compactIdle) { showSuggestions(); return }
+        if (indexBackend.results.length) indexBackend.activate(selected)
+    }
     Shortcut { sequences: ["Ctrl+1"]; onActivated: win.switchMode("all") }
     Shortcut { sequences: ["Ctrl+2"]; onActivated: win.switchMode("apps") }
     Shortcut { sequences: ["Ctrl+3"]; onActivated: win.switchMode("files") }
@@ -72,8 +100,9 @@ ApplicationWindow {
     }
 
     Rectangle {
-        anchors.fill: parent; anchors.margins: 10
-        radius: 26; color: win.surface; border.color: win.outline
+        anchors.fill: parent; anchors.margins: win.adaptivePalette ? 0 : 10
+        radius: win.adaptivePalette ? 22 : 26
+        color: win.surface; border.color: win.outline
         Flickable {
             id: bodyScroll; objectName: "indexBodyScroll"
             anchors.fill: parent
@@ -100,6 +129,7 @@ ApplicationWindow {
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left; anchors.right: parent.right
                     anchors.leftMargin: 4; anchors.rightMargin: 4
+                    visible: !win.compactIdle
                     height: query.activeFocus ? 2 : 1
                     radius: 1
                     color: query.activeFocus ? win.accent : win.outline
@@ -110,6 +140,11 @@ ApplicationWindow {
                     Item {
                         Layout.preferredWidth: 30; Layout.preferredHeight: 30
                         Accessible.ignored: true
+                        DragHandler {
+                            enabled: win.adaptivePalette
+                            target: null
+                            onActiveChanged: if (active) win.startSystemMove()
+                        }
                         Rectangle {
                             x: 2; y: 2; width: 20; height: 20; radius: 10
                             color: "transparent"; border.width: 2.5
@@ -132,16 +167,25 @@ ApplicationWindow {
                         Accessible.description: "Search local apps, selected files and safe actions"
                         onTextChanged: { win.selected = 0; indexBackend.refresh(text, win.mode) }
                         Keys.onDownPressed: event => {
+                            if (win.compactIdle) {
+                                win.showSuggestions(); event.accepted = true; return
+                            }
                             win.selected = Math.max(0, Math.min(indexBackend.results.length - 1, win.selected + 1))
                             hits.positionViewAtIndex(win.selected, ListView.Contain); event.accepted = true
                         }
                         Keys.onUpPressed: event => {
+                            if (win.compactIdle) {
+                                win.showSuggestions(); event.accepted = true; return
+                            }
                             win.selected = Math.max(0, win.selected - 1)
                             hits.positionViewAtIndex(win.selected, ListView.Contain); event.accepted = true
                         }
                         Keys.onReturnPressed: event => { win.activateSelected(); event.accepted = true }
                         Keys.onEscapePressed: event => {
-                            if (text.length) text = ""; else win.close(); event.accepted = true
+                            if (win.adaptivePalette && !win.compactIdle && !indexBackend.busy) {
+                                win.collapsePalette()
+                            } else if (text.length) text = ""; else win.close()
+                            event.accepted = true
                         }
                     }
                     Item {
@@ -152,13 +196,34 @@ ApplicationWindow {
                             uiTokens: win
                             text: "×"; visible: query.text.length > 0
                             Accessible.name: "Clear search"
-                            onClicked: { query.clear(); query.forceActiveFocus() }
+                            onClicked: {
+                                if (win.adaptivePalette) win.collapsePalette()
+                                else { query.clear(); query.forceActiveFocus() }
+                            }
                         }
+                    }
+                    CloudButton {
+                        objectName: "indexToggleSuggestions"
+                        visible: win.adaptivePalette
+                        Layout.preferredWidth: 34
+                        uiTokens: win; text: win.compactIdle ? "…" : "⌃"
+                        Accessible.name: win.compactIdle ? "Show suggestions and settings" : "Collapse search"
+                        enabled: !indexBackend.busy
+                        onClicked: win.compactIdle ? win.showSuggestions() : win.collapsePalette()
+                    }
+                    CloudButton {
+                        objectName: "indexClosePalette"
+                        visible: win.adaptivePalette
+                        Layout.preferredWidth: 34
+                        uiTokens: win; text: "×"
+                        Accessible.name: "Close GoreeCloud Index"
+                        onClicked: win.close()
                     }
                 }
             }
             Rectangle {
                 objectName: "indexScopeTrack"
+                visible: !win.compactIdle
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(32, 18 * win.textScale + 14)
                 radius: 16; color: "transparent"
@@ -195,6 +260,7 @@ ApplicationWindow {
                 }
             }
             RowLayout {
+                visible: !win.compactIdle
                 Layout.fillWidth: true
                 Text {
                     text: query.text.length ? "Results" : "Suggestions"
@@ -205,6 +271,7 @@ ApplicationWindow {
             }
             ListView {
                 id: hits; objectName: "indexResults"
+                visible: !win.compactIdle
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Layout.minimumHeight: Math.max(68, 50 * win.textScale)
                 clip: true; spacing: 0
@@ -215,7 +282,7 @@ ApplicationWindow {
                     required property var modelData
                     required property int index
                     objectName: "indexResultItem" + index
-                    width: hits.width; height: Math.max(48, 26 * win.textScale + 16)
+                    width: hits.width; height: win.resultRowHeight
                     radius: 12
                     color: win.selected === index ? win.accentSurface : "transparent"
                     border.width: 0
@@ -277,16 +344,18 @@ ApplicationWindow {
                 }
             }
             Text {
-                visible: !indexBackend.results.length; Layout.fillWidth: true
+                visible: !win.compactIdle && !indexBackend.results.length; Layout.fillWidth: true
                 text: "No matching local results. Try another search or add a folder."
                 textFormat: Text.PlainText; color: win.secondary
                 wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
             }
             Rectangle {
+                visible: !win.compactIdle
                 Layout.fillWidth: true; Layout.preferredHeight: 1
                 color: win.outline; opacity: 0.65
             }
             RowLayout {
+                visible: !win.compactIdle
                 Layout.fillWidth: true; spacing: 8
                 Rectangle { width: 7; height: 7; radius: 4; color: indexBackend.busy ? "#955000" : "#166B4B" }
                 Text {
@@ -324,7 +393,7 @@ ApplicationWindow {
                 }
                 Text {
                     objectName: "indexActionHint"
-                    visible: indexBackend.results.length > 0 && !indexBackend.busy
+                    visible: !win.compactIdle && indexBackend.results.length > 0 && !indexBackend.busy
                     readonly property string kind: indexBackend.results.length > win.selected
                         ? indexBackend.results[win.selected].kind : ""
                     text: kind === "copy" ? "↵ Copy" : kind === "scan" ? "↵ Rescan"

@@ -36,3 +36,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Rounded local appearance, folder permission and confirmation dialogs using existing CloudButton, scrollable content and explicit empty-state guidance. Disable rescan at zero grants; existing explicit consent actions retained.
 
 - Spotlight-inspired Qt search-first palette: enlarged search, quiet inline scopes, continuous result list, low-emphasis footer settings, contextual Enter hint and clear search. Existing permissions, local theme, keyboard navigation and native window remain intact.
+
+- Compact frameless Spotlight-style palette on eligible display/font settings; explicit suggestions, query-driven bounded expansion, compact Escape, close and compositor-native move request. Decorated expanded fallback for small displays and large text; no permission or indexing changes.

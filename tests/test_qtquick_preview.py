@@ -43,6 +43,72 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_compact_frameless_palette_expands_and_safe_empty_enter(self):
+        from PySide6.QtCore import QObject, QUrl, Qt, QEventLoop, QTimer, QMetaObject
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtGui import QAccessible
+        from PySide6.QtTest import QTest
+        from goreecloud_index.qtquick_app import IndexBridge
+        if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+            self.skipTest("Isolated keyboard fixture")
+        with patch("goreecloud_index.qtquick_app._qt_screen_sizes",
+                   return_value=[(1920, 1080)]):
+            bridge = IndexBridge(self.store, applications=[
+                Application("synthetic.desktop", "Synthetic Editor", "Offline fixture")])
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(100, loop.quit)
+            loop.exec()
+        try:
+            settle()
+            search = window.findChild(QObject, "indexSearchField")
+            hits = window.findChild(QObject, "indexResults")
+            self.assertTrue(window.property("compactIdle"))
+            self.assertTrue(window.flags() & Qt.FramelessWindowHint)
+            self.assertLess(window.height(), 200)
+            self.assertFalse(hits.property("visible"))
+            search.forceActiveFocus()
+            window.requestActivate()
+            settle()
+            with patch.object(bridge, "activate") as activate:
+                QTest.keyClick(window, Qt.Key_Return)
+                settle()
+                activate.assert_not_called()
+            self.assertFalse(window.property("compactIdle"))
+            self.assertTrue(hits.property("visible"))
+            QTest.keyClick(window, Qt.Key_Escape)
+            settle()
+            self.assertTrue(window.property("compactIdle"))
+            search.setProperty("text", "Synthetic")
+            settle()
+            self.assertFalse(window.property("compactIdle"))
+            self.assertGreaterEqual(window.height(), 300)
+            self.assertTrue(hits.property("visible"))
+            search.setProperty("text", "")
+            settle()
+            self.assertTrue(window.property("compactIdle"))
+            theme = window.findChild(QObject, "indexThemeDialog")
+            self.assertTrue(QMetaObject.invokeMethod(theme, "open"))
+            settle()
+            self.assertFalse(window.property("compactIdle"))
+            self.assertEqual(window.height(), bridge.startupHeight)
+            self.assertTrue(QMetaObject.invokeMethod(theme, "close"))
+            settle()
+            self.assertTrue(window.property("compactIdle"))
+            close = window.findChild(QObject, "indexClosePalette")
+            QAccessible.queryAccessibleInterface(close).actionInterface().doAction("Press")
+            settle()
+            self.assertFalse(window.isVisible())
+        finally:
+            window.close()
+            del engine
+
     def test_search_first_palette_and_contextual_action_hint(self):
         from PySide6.QtCore import QObject, QUrl, QPointF, QEventLoop, QTimer
         from PySide6.QtGui import QAccessible
@@ -54,6 +120,7 @@ class QtQuickPreviewTests(unittest.TestCase):
                                          "src/goreecloud_index/qtquick/Main.qml")))
         self.assertTrue(engine.rootObjects())
         window = engine.rootObjects()[0]
+        window.setProperty("suggestionsRequested", True)
         window.setWidth(660)
         window.setHeight(488)
         def settle():
@@ -161,6 +228,7 @@ class QtQuickPreviewTests(unittest.TestCase):
         engine.load(QUrl.fromLocalFile(str(qml)))
         self.assertTrue(engine.rootObjects())
         window = engine.rootObjects()[0]
+        window.setProperty("suggestionsRequested", True)
         try:
             self.app.processEvents()
             tagline = window.findChild(QObject, "indexTagline")
@@ -230,6 +298,7 @@ class QtQuickPreviewTests(unittest.TestCase):
                 Path(__file__).resolve().parents[1] / "src/goreecloud_index/qtquick/Main.qml")))
             self.assertTrue(engine.rootObjects())
             window = engine.rootObjects()[0]
+            window.setProperty("suggestionsRequested", True)
             self.app.processEvents()
             content = window.findChild(QObject, "indexResults").property("contentItem")
             rows = {r.objectName(): r for r in content.childItems()}
@@ -717,6 +786,12 @@ print("CLEAN_QT_QUIT")
         self.app.processEvents()
         self.assertTrue(search.property("activeFocus"))
 
+        # Open suggestions explicitly on the compact palette before moving.
+        if window.property("compactIdle"):
+            QTest.keyClick(window, Qt.Key_Down)
+            self.app.processEvents()
+            self.assertFalse(window.property("compactIdle"))
+            self.assertEqual(window.property("selected"), 0)
         # Search focus remains in the text field during result navigation.
         QTest.keyClick(window, Qt.Key_Down)
         self.app.processEvents()
@@ -873,6 +948,7 @@ print("CLEAN_QT_QUIT")
         engine.load(QUrl.fromLocalFile(str(qml)))
         self.assertTrue(engine.rootObjects())
         window = engine.rootObjects()[0]
+        window.setProperty("suggestionsRequested", True)
         # The ListView instantiates delegates when the offscreen event loop
         # renders its first frame, not synchronously during engine.load.
         loop = QEventLoop()
