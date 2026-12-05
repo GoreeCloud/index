@@ -43,6 +43,49 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_search_first_palette_and_contextual_action_hint(self):
+        from PySide6.QtCore import QObject, QUrl, QPointF, QEventLoop, QTimer
+        from PySide6.QtGui import QAccessible
+        from PySide6.QtQml import QQmlApplicationEngine
+
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", self.bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        window.setWidth(660)
+        window.setHeight(488)
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(80, loop.quit)
+            loop.exec()
+        try:
+            settle()
+            def obj(name):
+                return window.findChild(QObject, name)
+            search = obj("indexSearchField")
+            results = obj("indexResults")
+            folders = obj("foldersButton")
+            self.assertEqual(search.property("font").pixelSize(), 24)
+            self.assertLess(search.mapToScene(QPointF(0, 0)).y(), 70)
+            self.assertGreater(folders.mapToScene(QPointF(0, 0)).y(),
+                               results.mapToScene(QPointF(0, 0)).y())
+            window.setProperty("mode", "actions")
+            search.setProperty("text", "2+3")
+            settle()
+            self.assertEqual(obj("indexActionHint").property("text"), "↵ Copy")
+            clear = obj("indexClearSearch")
+            self.assertTrue(clear.property("visible"))
+            QAccessible.queryAccessibleInterface(clear).actionInterface().doAction("Press")
+            settle()
+            self.assertEqual(search.property("text"), "")
+            self.assertFalse(clear.property("visible"))
+            self.assertTrue(search.property("activeFocus"))
+        finally:
+            window.close()
+            del engine
+
     def test_dialogs_use_rounded_controls_and_clear_empty_state(self):
         from PySide6.QtCore import QObject, QMetaObject, QUrl, QEventLoop, QTimer
         from PySide6.QtQml import QQmlApplicationEngine

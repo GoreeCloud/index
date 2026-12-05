@@ -87,78 +87,45 @@ ApplicationWindow {
                 id: bodyColumn
                 width: bodyScroll.width
                 height: Math.max(bodyScroll.height, implicitHeight)
-                spacing: win.height < 400 ? 8 : 12
-            RowLayout {
-                Layout.fillWidth: true; spacing: win.compact ? 6 : 10
-                Rectangle {
-                    width: win.compact ? 34 : 40
-                    height: win.compact ? 34 : 40
-                    radius: 13; color: win.accentSurface
-                    Text { anchors.centerIn: parent; text: "⌕"; color: win.onAccentSurface; font.pixelSize: win.compact ? 24 : 28 }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
-                    Text {
-                        Layout.fillWidth: true; Layout.minimumWidth: 0
-                        text: "GoreeCloud Index"; color: win.foreground
-                        font.pixelSize: Math.round((win.compact ? 15 : 19) * win.textScale)
-                        font.bold: true; textFormat: Text.PlainText; elide: Text.ElideRight
-                    }
-                    Text {
-                        Layout.fillWidth: true; Layout.minimumWidth: 0
-                        objectName: "indexTagline"
-                        text: "Find what\u0027s yours. Keep it local."
-                        font.pixelSize: Math.round((win.compact ? 10 : 11) * win.textScale)
-                        color: win.secondary
-                        textFormat: Text.PlainText; elide: Text.ElideRight
-                    }
-                }
-                Button {
-                    objectName: "foldersButton"; text: "Folders"
-                    implicitHeight: Math.max(win.compact ? 34 : 40, 19 * win.textScale + 14)
-                    implicitWidth: win.compact ? 69 : 82
-                    Accessible.name: "Manage indexing folders"
-                    onClicked: foldersDialog.open()
-                    background: Rectangle { radius: 12; color: win.tonal; border.color: win.outline }
-                    contentItem: Text {
-                        text: parent.text; color: win.foreground
-                        font.pixelSize: Math.round((12) * win.textScale); font.bold: true
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        textFormat: Text.PlainText
-                    }
-                }
-                Button {
-                    objectName: "indexAppearanceButton"
-                    text: win.compact ? "◐" : "Appearance"
-                    implicitHeight: Math.max(win.compact ? 34 : 40, 19 * win.textScale + 14)
-                    implicitWidth: win.compact ? 34 : 110
-                    Accessible.name: "Local appearance preferences"
-                    onClicked: themeDialog.open()
-                    background: Rectangle { radius: 12; color: win.tonal; border.color: win.outline }
-                    contentItem: Text {
-                        text: parent.text; color: win.foreground
-                        font.pixelSize: Math.round((12) * win.textScale); font.bold: true
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        textFormat: Text.PlainText
-                    }
-                }
-            }
+                spacing: win.height < 400 ? 6 : 9
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(win.height < 400 ? 46 : 54,
-                    25 * win.textScale + 20)
+                objectName: "indexSearchSurface"
+                Layout.preferredHeight: Math.max(win.compact ? 52 : 68,
+                    30 * win.textScale + 22)
                 radius: 18
-                color: win.surface; border.color: query.activeFocus ? win.accent : win.outline
-                border.width: query.activeFocus ? 2 : 1
+                color: win.surface
+                // One continuous search surface, rather than a field inside a dashboard.
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.leftMargin: 4; anchors.rightMargin: 4
+                    height: query.activeFocus ? 2 : 1
+                    radius: 1
+                    color: query.activeFocus ? win.accent : win.outline
+                }
                 RowLayout {
-                    anchors.fill: parent; anchors.leftMargin: 15; anchors.rightMargin: 15
-                    Text { text: "⌕"; font.pixelSize: 26; color: win.accent }
+                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 6
+                    spacing: 14
+                    Item {
+                        Layout.preferredWidth: 30; Layout.preferredHeight: 30
+                        Accessible.ignored: true
+                        Rectangle {
+                            x: 2; y: 2; width: 20; height: 20; radius: 10
+                            color: "transparent"; border.width: 2.5
+                            border.color: win.accent
+                        }
+                        Rectangle {
+                            x: 19; y: 19; width: 11; height: 3; radius: 1.5
+                            transformOrigin: Item.Left; rotation: 45
+                            color: win.accent
+                        }
+                    }
                     TextField {
                         id: query; objectName: "indexSearchField"
                         Layout.fillWidth: true; background: null; color: win.foreground
-                        font.pixelSize: Math.round((17) * win.textScale); placeholderText: "Search apps, files or calculate…"
+                        font.pixelSize: Math.round((win.compact ? 20 : 24) * win.textScale)
+                        placeholderText: win.compact ? "Search Index…" : "Search anything local…"
                         placeholderTextColor: win.secondary; focus: true
                         Accessible.name: "Search GoreeCloud Index"
                         Accessible.searchEdit: true
@@ -177,16 +144,26 @@ ApplicationWindow {
                             if (text.length) text = ""; else win.close(); event.accepted = true
                         }
                     }
-                    Text { text: "↵"; color: win.secondary; font.pixelSize: 17 }
+                    Item {
+                        Layout.preferredWidth: 34; Layout.preferredHeight: 34
+                        CloudButton {
+                            objectName: "indexClearSearch"
+                            anchors.fill: parent
+                            uiTokens: win
+                            text: "×"; visible: query.text.length > 0
+                            Accessible.name: "Clear search"
+                            onClicked: { query.clear(); query.forceActiveFocus() }
+                        }
+                    }
                 }
             }
             Rectangle {
                 objectName: "indexScopeTrack"
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(40, 20 * win.textScale + 20)
-                radius: 18; color: win.tonal
+                Layout.preferredHeight: Math.max(32, 18 * win.textScale + 14)
+                radius: 16; color: "transparent"
                 RowLayout {
-                    anchors.fill: parent; anchors.margins: 4; spacing: 2
+                    anchors.fill: parent; anchors.margins: 2; spacing: 4
                 Repeater {
                     model: win.modes
                     delegate: Button {
@@ -194,14 +171,14 @@ ApplicationWindow {
                         objectName: "indexMode" + modelData.value
                         Layout.fillWidth: true; Layout.minimumWidth: 0
                         Layout.preferredWidth: 1
-                        Layout.preferredHeight: Math.max(28, 20 * win.textScale + 12)
+                        Layout.preferredHeight: Math.max(28, 18 * win.textScale + 10)
                         Accessible.name: modelData.label
                         text: win.compact && modelData.value === "apps" ? "Apps" : modelData.label
                         checkable: true; checked: win.mode === modelData.value
                         onClicked: win.switchMode(modelData.value)
                         background: Rectangle {
                             radius: 12
-                            color: parent.checked ? win.accentSurface : "transparent"
+                            color: parent.checked ? win.tonal : "transparent"
                             border.color: parent.activeFocus ? win.accent : "transparent"
                             border.width: parent.activeFocus ? 2 : 0
                         }
@@ -220,8 +197,8 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
-                    text: query.text.length ? "RESULTS" : "SUGGESTIONS"
-                    font.pixelSize: Math.round((11) * win.textScale); font.bold: true; font.letterSpacing: 1.5; color: win.secondary
+                    text: query.text.length ? "Results" : "Suggestions"
+                    font.pixelSize: Math.round(12 * win.textScale); font.bold: true; color: win.secondary
                 }
                 Item { Layout.fillWidth: true }
                 Text { text: indexBackend.results.length + " results"; color: win.secondary; font.pixelSize: Math.round((11) * win.textScale) }
@@ -241,17 +218,8 @@ ApplicationWindow {
                     width: hits.width; height: Math.max(48, 26 * win.textScale + 16)
                     radius: 12
                     color: win.selected === index ? win.accentSurface : "transparent"
-                    border.width: win.selected === index ? 1 : 0
+                    border.width: 0
                     border.color: win.accent
-                    Rectangle {
-                        anchors.left: parent.left; anchors.right: parent.right
-                        anchors.leftMargin: 12; anchors.rightMargin: 12
-                        anchors.bottom: parent.bottom
-                        height: 1
-                        color: win.outline
-                        opacity: 0.45
-                        visible: win.selected !== index && index !== hits.count - 1
-                    }
                     Accessible.role: Accessible.ListItem
                     Accessible.name: modelData.kind + ": " + modelData.title + ". " + modelData.subtitle
                     Accessible.selectable: true
@@ -299,7 +267,7 @@ ApplicationWindow {
                             }
                         }
                         Text {
-                            text: modelData.kind === "app" ? "APP" : modelData.kind === "file" ? "FILE" : "ACTION"
+                            text: modelData.kind === "app" ? "Application" : modelData.kind === "file" ? "File" : "Action"
                             font.pixelSize: Math.round((10) * win.textScale); font.bold: false
                             textFormat: Text.PlainText
                             color: win.selected === index ? win.onAccentSurface : win.secondary
@@ -314,6 +282,10 @@ ApplicationWindow {
                 textFormat: Text.PlainText; color: win.secondary
                 wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
             }
+            Rectangle {
+                Layout.fillWidth: true; Layout.preferredHeight: 1
+                color: win.outline; opacity: 0.65
+            }
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
                 Rectangle { width: 7; height: 7; radius: 4; color: indexBackend.busy ? "#955000" : "#166B4B" }
@@ -325,6 +297,43 @@ ApplicationWindow {
                     Accessible.name: indexBackend.status
                 }
                 BusyIndicator { running: indexBackend.busy; visible: running; Layout.preferredWidth: 22; Layout.preferredHeight: 22 }
+                CloudButton {
+                    objectName: "foldersButton"
+                    uiTokens: win; text: "Folders"
+                    Accessible.name: "Manage indexing folders"
+                    onClicked: foldersDialog.open()
+                    Layout.preferredWidth: win.compact ? 68 : 84
+                }
+                CloudButton {
+                    objectName: "indexAppearanceButton"
+                    uiTokens: win; text: win.compact ? "◐" : "Appearance"
+                    Accessible.name: "Local appearance preferences"
+                    onClicked: themeDialog.open()
+                    Layout.preferredWidth: win.compact ? 34 : 100
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Text {
+                    objectName: "indexTagline"
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    text: "Find what's yours. Keep it local."
+                    color: win.secondary; textFormat: Text.PlainText
+                    font.pixelSize: Math.round(11 * win.textScale)
+                    elide: Text.ElideRight
+                }
+                Text {
+                    objectName: "indexActionHint"
+                    visible: indexBackend.results.length > 0 && !indexBackend.busy
+                    readonly property string kind: indexBackend.results.length > win.selected
+                        ? indexBackend.results[win.selected].kind : ""
+                    text: kind === "copy" ? "↵ Copy" : kind === "scan" ? "↵ Rescan"
+                        : kind === "add" ? "↵ Choose folder" : kind ? "↵ Open" : ""
+                    color: win.accent; font.pixelSize: Math.round(11 * win.textScale)
+                    font.bold: true; textFormat: Text.PlainText
+                    Layout.maximumWidth: bodyScroll.width * 0.48
+                    elide: Text.ElideRight
+                }
             }
             }
         }
