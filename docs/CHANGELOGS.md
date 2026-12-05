@@ -18,3 +18,5 @@ Status: v0.1.0 development preview; no signed Stable installer or release is rep
 - Added bounded synthetic full-scan/search benchmark and deterministic file-result tie-breaking; no schema or dependency changes.
 
 - Manual rescans now avoid persistent writes for fully identical rows, retaining existing identity/content checks and stale reconciliation through a bounded memory-only seen-path table.
+
+- Added bounded explicit root-scoped reconciliation with CLI `scan --root` and strict selection validation. Updated search help to include existing UTC date filters.
