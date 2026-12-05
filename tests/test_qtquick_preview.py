@@ -43,6 +43,16 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_app_rank_before_cap_and_exact_id(self):
+        from goreecloud_index.qtquick_app import IndexBridge
+        apps = [Application(f"test-{n}.desktop", f"App {n:03d}", "Editor")
+                for n in range(40)]
+        apps.append(Application("exact.desktop", "Editor", ""))
+        bridge = IndexBridge(self.store, applications=apps)
+        bridge.refresh("Editor", "apps")
+        self.assertEqual(len(bridge.results), 25)
+        self.assertEqual(bridge.results[0]["value"], "exact.desktop")
+
     def _wait_scan(self):
         from PySide6.QtCore import QEventLoop, QTimer
         loop = QEventLoop()

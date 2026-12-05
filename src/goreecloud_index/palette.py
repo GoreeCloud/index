@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .apps import Application, list_applications
+from .apps import Application, list_applications, rank_applications
 from .calculator import calculate
 from .search import search_files
 from .storage import IndexStore
@@ -48,12 +48,9 @@ def collect_hits(
     hits: list[PaletteHit] = []
     if mode in {"all", "apps"}:
         apps = applications if applications is not None else list_applications()
-        for app in apps:
-            if not query or query.casefold() in (app.name + " " + app.description).casefold():
-                hits.append(PaletteHit("app", app.name,
-                                       app.description or "Installed application", app.app_id))
-                if len(hits) >= 25:
-                    break
+        for app in rank_applications(apps, query):
+            hits.append(PaletteHit("app", app.name,
+                                   app.description or "Installed application", app.app_id))
     if mode in {"all", "files"}:
         for item in search_files(store, query, 40):
             hits.append(PaletteHit("file", item.name, item.path, item.path))

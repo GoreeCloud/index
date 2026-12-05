@@ -54,6 +54,15 @@ class PaletteTests(unittest.TestCase):
         self.assertEqual(all_hits[0].as_dict()["kind"], "app")
         self.assertEqual(self.store.count(), 0)
 
+    def test_app_mode_ranks_before_cap_and_preserves_activation_id(self):
+        apps = [Application(f"synthetic-{n}.desktop", f"App {n:03d}", "Editor")
+                for n in range(40)]
+        apps.append(Application("exact.desktop", "Editor", ""))
+        hits = collect_hits(self.store, "Editor", "apps", applications=apps)
+        self.assertEqual(len(hits), 25)
+        self.assertEqual(hits[0].value, "exact.desktop")
+        self.assertEqual(hits[0].title, "Editor")
+
     def test_replaced_root_is_hidden_by_new_client(self):
         (self.root / "report.md").write_text("local", encoding="utf-8")
         scan_root(self.store, self.store.add_root(self.root))

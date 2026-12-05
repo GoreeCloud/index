@@ -1,0 +1,12 @@
+# Index changelogs
+
+Status: v0.1.0 development preview; no signed Stable installer or release is represented here. Source history remains authoritative in GitHub pull requests and commits.
+
+## 2026-12-05 — development changes
+- PR #74, main 68d7eed: read-only Qt runtime preflight and QML presence checks before private backend initialization. All eight post-merge CI checks passed.
+- This change: shared application relevance ranking in both palettes, retaining the nonempty substring match set, 25-result cap and exact registry-ID activation. No new dependencies or data schema changes.
+- Added the six mandated repository documentation records; OpenCloud remains the planning authority.
+
+## Earlier development evidence
+- PR #73: Qt font enlargement and scrollable accessibility controls; synthetic evidence, not physical screen-reader acceptance.
+- See [migration history](LINUX_UI_MIGRATION.md) and [README](../README.md) for prior consent, portal, scan, packaging and GUI milestones. No unsupported version or release dates are inferred.

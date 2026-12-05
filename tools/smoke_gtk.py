@@ -98,6 +98,13 @@ def main() -> int:
                 preview_icon = first.get_child().get_first_child()
                 assert isinstance(preview_icon, Gtk.Image)
                 assert isinstance(preview_icon.get_gicon(), Gio.Icon)
+                app.apps = [Application(f"test-{n}.desktop", f"App {n:03d}", "Editor")
+                            for n in range(40)]
+                app.apps.append(Application("exact.desktop", "Editor", ""))
+                app.search_entry.set_text("Editor")
+                assert len(app.hits) == 25
+                assert app.hits[0].value == "exact.desktop"
+                app.search_entry.set_text("")
                 app.apps = saved_apps
                 app._select_mode("all")
 
