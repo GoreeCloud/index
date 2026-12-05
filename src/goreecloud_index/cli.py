@@ -40,7 +40,7 @@ def inspect_local_index(store: IndexStore) -> dict[str, object]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="goreecloud-index",
-                                     description="Privacy-first Linux desktop search")
+                                     description="Privacy-first Linux desktop search. Find what's yours. Keep it local.")
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("gui", help="Open the legacy GTK Linux development preview")
     commands.add_parser("gui-qt", help="Open the opt-in Qt Quick 6.12 migration preview")

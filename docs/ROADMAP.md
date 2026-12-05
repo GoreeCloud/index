@@ -17,3 +17,5 @@ Initial advanced metadata filters (literal filename, inclusive byte ranges and U
 Write-efficient manual rescans are the first incremental-write foundation; event-driven incremental traversal, overflow recovery and background scheduling remain open.
 
 Selected-root reconciliation is available as a bounded core/CLI primitive for a future dirty-root scheduler. Event source, coalescing, overflow fallback, background scheduling and true subtree-level incremental traversal remain open.
+
+Internal dirty-root scheduling/coalescing and scoped overflow hints implemented; native event adapter, session authorization lifecycle, actual dispatch, periodic missed-event recovery and battery-aware background operation remain open.
