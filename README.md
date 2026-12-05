@@ -555,3 +555,7 @@ On displays with at least 520×440 logical startup geometry and text scale at mo
 ### Contextual result groups
 
 On the adaptive palette at 520 logical pixels or wider, contiguous ranked hits share section headings for Calculator, Applications, Files and Actions. These labels are part of the presentation, not selectable results: the original backend order, index, authorization and activation remain unchanged. Repeated kind labels are removed only when contextual grouping is active; compact and large-text layouts retain the existing result labels. No result data is added or persisted.
+
+### Consolidated local settings
+
+The adaptive palette at 520 logical pixels or wider uses one Settings button instead of separate Folders and Appearance controls. Ctrl+, opens a local settings menu even from compact idle. Menu actions lead to the existing permission and appearance dialogs; opening or closing the menu does not grant access, change preferences or alter a query. Small-display and large-text fallback retain the direct controls. No global shortcut or new permission.

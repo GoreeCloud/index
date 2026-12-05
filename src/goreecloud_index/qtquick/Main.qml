@@ -19,12 +19,14 @@ ApplicationWindow {
     property bool suggestionsRequested: false
     readonly property bool dialogOpen: foldersDialog.visible || themeDialog.visible
         || consentDialog.visible || picker.visible || exclusionPicker.visible
+        || settingsDialog.visible
     readonly property bool compactIdle: adaptivePalette && !suggestionsRequested
         && query.text.length === 0 && mode === "all" && !dialogOpen && !indexBackend.busy
     readonly property real resultRowHeight: Math.max(48, 26 * textScale + 16)
     // Keep the existing ranked model and its activation indices intact.
     // A section is a contiguous run of related hits, never an extra result.
     readonly property bool contextualGroups: adaptivePalette && width >= 520
+    readonly property bool consolidatedSettings: adaptivePalette && width >= 520
     function resultGroup(kind) {
         if (kind === "copy") return "Calculator"
         if (kind === "app") return "Applications"
@@ -102,6 +104,11 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+3"]; onActivated: win.switchMode("files") }
     Shortcut { sequences: ["Ctrl+4"]; onActivated: win.switchMode("actions") }
     Shortcut { sequences: ["Ctrl+L"]; onActivated: query.forceActiveFocus() }
+    Shortcut {
+        sequences: ["Ctrl+,"]
+        enabled: win.consolidatedSettings && !win.dialogOpen
+        onActivated: settingsDialog.open()
+    }
     Connections {
         target: indexBackend
         function onChooseFolder() { picker.open() }
@@ -413,6 +420,7 @@ ApplicationWindow {
                 BusyIndicator { running: indexBackend.busy; visible: running; Layout.preferredWidth: 22; Layout.preferredHeight: 22 }
                 CloudButton {
                     objectName: "foldersButton"
+                    visible: !win.consolidatedSettings
                     uiTokens: win; text: "Folders"
                     Accessible.name: "Manage indexing folders"
                     onClicked: foldersDialog.open()
@@ -420,10 +428,20 @@ ApplicationWindow {
                 }
                 CloudButton {
                     objectName: "indexAppearanceButton"
+                    visible: !win.consolidatedSettings
                     uiTokens: win; text: win.compact ? "◐" : "Appearance"
                     Accessible.name: "Local appearance preferences"
                     onClicked: themeDialog.open()
                     Layout.preferredWidth: win.compact ? 34 : 100
+                }
+                CloudButton {
+                    objectName: "indexSettingsButton"
+                    visible: win.consolidatedSettings
+                    uiTokens: win; text: "Settings"
+                    Accessible.name: "Index settings"
+                    Accessible.description: "Folder permissions and local appearance. Control plus comma."
+                    onClicked: settingsDialog.open()
+                    Layout.preferredWidth: Math.max(88, implicitWidth)
                 }
             }
             RowLayout {
@@ -453,6 +471,67 @@ ApplicationWindow {
         }
     }
 
+    // A local-only menu: route into the existing permission and theme
+    // dialogs; never grant a folder or change a preference merely by opening it.
+    Dialog {
+        id: settingsDialog; objectName: "indexSettingsDialog"
+        modal: true; focus: true; title: "Index settings"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(win.width - 24, 360)
+        height: Math.min(win.height - 24, Math.round(300 * win.textScale))
+        padding: 16
+        header: null
+        background: Rectangle { radius: 20; color: win.surface; border.color: win.outline }
+        onOpened: settingsFolders.forceActiveFocus()
+        onClosed: if (!win.dialogOpen) query.forceActiveFocus()
+        footer: Item {
+            implicitHeight: closeSettings.implicitHeight + 20
+            CloudButton {
+                id: closeSettings
+                objectName: "indexSettingsClose"
+                anchors.right: parent.right; anchors.rightMargin: 12
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+                uiTokens: win; text: "Close"
+                onClicked: settingsDialog.close()
+            }
+        }
+        contentItem: ScrollView {
+            id: settingsScroll; objectName: "indexSettingsScroll"
+            clip: true
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ColumnLayout {
+                width: settingsScroll.availableWidth; spacing: 10
+                Text {
+                    Layout.fillWidth: true
+                    text: "Index settings"
+                    color: win.foreground; font.bold: true
+                    font.pixelSize: Math.round(18 * win.textScale)
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Search stays on this device."
+                    color: win.secondary; wrapMode: Text.WordWrap
+                    font.pixelSize: Math.round(12 * win.textScale)
+                }
+                CloudButton {
+                    id: settingsFolders; objectName: "indexSettingsFolders"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: "Folder permissions"
+                    Accessible.description: "Manage explicitly authorized local search folders"
+                    onClicked: { foldersDialog.open(); settingsDialog.close() }
+                }
+                CloudButton {
+                    objectName: "indexSettingsAppearance"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: "Appearance"
+                    Accessible.description: "Choose local Light, Dark or Auto appearance"
+                    onClicked: { themeDialog.open(); settingsDialog.close() }
+                }
+            }
+        }
+    }
     FolderDialog {
         id: picker; title: "Choose a local folder (metadata only)"
         onAccepted: indexBackend.addFolder(selectedFolder.toString())

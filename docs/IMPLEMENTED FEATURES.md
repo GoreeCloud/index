@@ -40,3 +40,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Compact frameless Spotlight-style palette on eligible display/font settings; explicit suggestions, query-driven bounded expansion, compact Escape, close and compositor-native move request. Decorated expanded fallback for small displays and large text; no permission or indexing changes.
 
 - Contextual result sections in the adaptive Qt palette: Calculator, Applications, Files and Actions; preserve original ranked hit order and activation indices, with no synthetic selectable headers or backend changes. Compact and large-text layouts retain per-result kind labels.
+
+- Adaptive palette Settings entry and window-local Ctrl+, menu shortcut, using existing rounded controls and explicit permission/appearance dialogs; small-display/large-text direct-control fallback retained. No grant or preference mutation simply by opening the menu.
