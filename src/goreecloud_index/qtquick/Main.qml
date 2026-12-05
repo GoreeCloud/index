@@ -106,9 +106,10 @@ ApplicationWindow {
                     }
                     Text {
                         Layout.fillWidth: true; Layout.minimumWidth: 0
-                        text: win.compact ? "LOCAL · QT PREVIEW" : "LOCAL-FIRST · QT QUICK PREVIEW"
-                        font.pixelSize: Math.round((win.compact ? 8 : 10) * win.textScale)
-                        color: win.secondary; font.letterSpacing: win.compact ? 0.6 : 1.3
+                        objectName: "indexTagline"
+                        text: "Find what\u0027s yours. Keep it local."
+                        font.pixelSize: Math.round((win.compact ? 10 : 11) * win.textScale)
+                        color: win.secondary
                         textFormat: Text.PlainText; elide: Text.ElideRight
                     }
                 }
@@ -148,8 +149,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(win.height < 400 ? 46 : 54,
                     25 * win.textScale + 20)
-                radius: 17
-                color: win.tonal; border.color: query.activeFocus ? win.accent : win.outline
+                radius: 18
+                color: win.surface; border.color: query.activeFocus ? win.accent : win.outline
                 border.width: query.activeFocus ? 2 : 1
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 15; anchors.rightMargin: 15
@@ -179,8 +180,13 @@ ApplicationWindow {
                     Text { text: "↵"; color: win.secondary; font.pixelSize: 17 }
                 }
             }
-            RowLayout {
-                Layout.fillWidth: true; spacing: 7
+            Rectangle {
+                objectName: "indexScopeTrack"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.max(40, 20 * win.textScale + 20)
+                radius: 18; color: win.tonal
+                RowLayout {
+                    anchors.fill: parent; anchors.margins: 4; spacing: 2
                 Repeater {
                     model: win.modes
                     delegate: Button {
@@ -194,8 +200,10 @@ ApplicationWindow {
                         checkable: true; checked: win.mode === modelData.value
                         onClicked: win.switchMode(modelData.value)
                         background: Rectangle {
-                            radius: 12; color: parent.checked ? win.accentSurface : win.tonal
-                            border.color: parent.checked ? win.accent : win.outline
+                            radius: 12
+                            color: parent.checked ? win.accentSurface : "transparent"
+                            border.color: parent.activeFocus ? win.accent : "transparent"
+                            border.width: parent.activeFocus ? 2 : 0
                         }
                         contentItem: Text {
                             text: parent.text; horizontalAlignment: Text.AlignHCenter
@@ -206,6 +214,7 @@ ApplicationWindow {
                             textFormat: Text.PlainText
                         }
                     }
+                }
                 }
             }
             RowLayout {
@@ -221,7 +230,7 @@ ApplicationWindow {
                 id: hits; objectName: "indexResults"
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Layout.minimumHeight: Math.max(68, 50 * win.textScale)
-                clip: true; spacing: 6
+                clip: true; spacing: 0
                 model: indexBackend.results; ScrollBar.vertical: ScrollBar {}
                 Accessible.role: Accessible.List
                 Accessible.name: "Local Index search results"
@@ -229,9 +238,20 @@ ApplicationWindow {
                     required property var modelData
                     required property int index
                     objectName: "indexResultItem" + index
-                    width: hits.width; height: Math.max(64, 26 * win.textScale + 24); radius: 13
-                    color: win.selected === index ? win.accentSurface : win.tonal
-                    border.color: win.selected === index ? win.accent : "transparent"
+                    width: hits.width; height: Math.max(48, 26 * win.textScale + 16)
+                    radius: 12
+                    color: win.selected === index ? win.accentSurface : "transparent"
+                    border.width: win.selected === index ? 1 : 0
+                    border.color: win.accent
+                    Rectangle {
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.leftMargin: 12; anchors.rightMargin: 12
+                        anchors.bottom: parent.bottom
+                        height: 1
+                        color: win.outline
+                        opacity: 0.45
+                        visible: win.selected !== index && index !== hits.count - 1
+                    }
                     Accessible.role: Accessible.ListItem
                     Accessible.name: modelData.kind + ": " + modelData.title + ". " + modelData.subtitle
                     Accessible.selectable: true
@@ -243,17 +263,6 @@ ApplicationWindow {
                     }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
-                        Rectangle {
-                            width: 34; height: 34; radius: 11
-                            color: win.selected === index ? win.accent : win.surface
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData.kind === "app" ? "▦" : modelData.kind === "file" ? "▤"
-                                    : modelData.kind === "copy" ? "=" : modelData.kind === "scan" ? "↻" : "+"
-                                font.pixelSize: 19
-                                color: win.selected === index ? win.onAccent : win.accent
-                            }
-                        }
                         ColumnLayout {
                             Layout.fillWidth: true; Layout.minimumWidth: 0
                             spacing: 3
@@ -261,7 +270,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true; text: modelData.title
                                 textFormat: Text.PlainText; elide: Text.ElideRight
                                 color: win.selected === index ? win.onAccentSurface : win.foreground
-                                font.pixelSize: Math.round((14) * win.textScale); font.bold: true
+                                font.pixelSize: Math.round((14) * win.textScale); font.bold: win.selected === index
                             }
                             Text {
                                 Layout.fillWidth: true; text: modelData.subtitle
@@ -271,7 +280,8 @@ ApplicationWindow {
                             }
                         }
                         Text {
-                            text: modelData.kind.toUpperCase(); font.pixelSize: Math.round((10) * win.textScale); font.bold: true
+                            text: modelData.kind === "app" ? "APP" : modelData.kind === "file" ? "FILE" : "ACTION"
+                            font.pixelSize: Math.round((10) * win.textScale); font.bold: false
                             textFormat: Text.PlainText
                             color: win.selected === index ? win.onAccentSurface : win.secondary
                         }

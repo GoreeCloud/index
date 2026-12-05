@@ -43,6 +43,42 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_qml_flat_results_and_signature_tagline(self):
+        from PySide6.QtCore import QObject, QUrl
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtQuick import QQuickItem
+
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", self.bridge)
+        qml = (Path(__file__).resolve().parents[1] /
+               "src/goreecloud_index/qtquick/Main.qml")
+        engine.load(QUrl.fromLocalFile(str(qml)))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        try:
+            self.app.processEvents()
+            tagline = window.findChild(QObject, "indexTagline")
+            self.assertEqual(tagline.property("text"), "Find what's yours. Keep it local.")
+            self.assertIsNotNone(window.findChild(QObject, "indexScopeTrack"))
+            results = window.findChild(QObject, "indexResults")
+            self.assertEqual(results.property("spacing"), 0)
+            content = results.property("contentItem")
+            rows = {row.objectName(): row for row in content.childItems()
+                    if row.objectName().startswith("indexResultItem")}
+            first = rows["indexResultItem0"]
+            second = rows["indexResultItem1"]
+            self.assertGreater(first.property("color").alpha(), 0)
+            self.assertEqual(second.property("color").alpha(), 0)
+            self.assertLess(first.height(), 64)
+            window.setProperty("selected", 1)
+            self.app.processEvents()
+            self.assertEqual(first.property("color").alpha(), 0)
+            self.assertGreater(second.property("color").alpha(), 0)
+            self.assertIsInstance(second, QQuickItem)
+        finally:
+            window.close()
+            del engine
+
     def test_app_rank_before_cap_and_exact_id(self):
         from goreecloud_index.qtquick_app import IndexBridge
         apps = [Application(f"test-{n}.desktop", f"App {n:03d}", "Editor")
