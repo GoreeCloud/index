@@ -503,3 +503,7 @@ See [security and privacy boundaries](docs/SECURITY.md) before enabling content
 indexing. Source license: [MIT](LICENSE), selected for this original first-party
 application without bundled external source dependencies. GTK/libadwaita remain
 separately licensed system dependencies.
+
+### Disposable search baseline benchmark
+
+From the source checkout, run `PYTHONPATH=src python3 -m tools.benchmark_index --files 1000 --runs 15`. Bounds are 100–5000 synthetic files and 5–50 measured calls per query. It creates its own temporary metadata-only root and database, reports full initial/unchanged/one-edit/one-deletion scan timings and warm search median/nearest-rank p95 in milliseconds, verifies stale deletion and in-flight exclusion/root revocation, and removes only its own fixture. No user folders, network, extra dependencies or installation. This is a manual full-scan baseline, not an incremental indexing implementation, cold-cache measurement, UI latency or release acceptance. Equal-ranked file hits use a binary path tie-break before the result limit.
