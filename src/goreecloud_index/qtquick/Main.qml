@@ -49,6 +49,7 @@ ApplicationWindow {
         return "Actions"
     }
     function groupForHit(hit) {
+        if (hit.kind === "app" && hit.frequent === "yes") return "Frequently requested"
         return hit.kind === "app" && hit.recent === "yes"
             ? "Recent applications" : resultGroup(hit.kind)
     }
@@ -433,7 +434,7 @@ ApplicationWindow {
                         }
                         Text {
                             visible: !win.contextualGroups
-                            text: modelData.kind === "app" ? (modelData.recent === "yes" ? "Recent" : "Application")
+                            text: modelData.kind === "app" ? (modelData.frequent === "yes" ? "Frequent" : modelData.recent === "yes" ? "Recent" : "Application")
                                 : modelData.kind === "file" ? "File" : "Action"
                             font.pixelSize: Math.round((10) * win.textScale); font.bold: false
                             textFormat: Text.PlainText
@@ -747,7 +748,7 @@ ApplicationWindow {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Off by default. If enabled, remember up to 12 app launch requests made through Index until it closes. No queries, files, timestamps or disk history."
+                    text: "Off by default. Remember up to 12 distinct apps requested through Index until it closes. No queries, files, timestamps or disk history."
                     color: win.secondary; wrapMode: Text.WordWrap; textFormat: Text.PlainText
                     font.pixelSize: Math.round(12 * win.textScale)
                 }
@@ -759,6 +760,24 @@ ApplicationWindow {
                     onClicked: {
                         win.selected = 0
                         indexBackend.setRecentEnabled(!indexBackend.recentEnabled)
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: indexBackend.recentEnabled
+                    text: "Optional frequency ordering counts accepted launch requests (up to 255 per app). Changing modes clears session suggestions."
+                    textFormat: Text.PlainText; wrapMode: Text.WordWrap
+                    color: win.secondary; font.pixelSize: Math.round(12 * win.textScale)
+                }
+                CloudButton {
+                    objectName: "indexFrequentToggle"
+                    visible: indexBackend.recentEnabled
+                    Layout.fillWidth: true; uiTokens: win
+                    text: indexBackend.frequentEnabled ? "Use recent order" : "Enable frequency order"
+                    Accessible.description: "Change session ordering and clear existing suggestions"
+                    onClicked: {
+                        win.selected = 0
+                        indexBackend.setFrequentEnabled(!indexBackend.frequentEnabled)
                     }
                 }
                 CloudButton {
