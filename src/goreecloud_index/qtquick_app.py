@@ -11,8 +11,6 @@ import os
 import sqlite3
 import sys
 import threading
-from importlib.resources import files
-from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Qt, Signal, Slot, qVersion
 from PySide6.QtGui import QGuiApplication
@@ -23,6 +21,7 @@ from .apps import Application
 from .qt_gio import launch_qt_application, list_qt_applications
 from .palette import PaletteHit, collect_hits
 from .qt_portal import cancel_pending_qt_portals, request_open_qt_fd
+from .qt_runtime import APPROVED_QT_RUNTIME, qml_entrypoint
 from .scanner import ScanCanceled, scan_all, scan_root
 from .storage import IndexStore
 from .windowing import palette_startup_size_for_monitors
@@ -415,9 +414,6 @@ class IndexBridge(QObject):
         self._set_status("Appearance reset to default Light locally")
 
 
-APPROVED_QT_RUNTIME = "6.12.0"
-
-
 def _require_approved_qt_runtime() -> None:
     """Reject incompatible Qt *before* constructing a window or reading a store.
 
@@ -437,6 +433,7 @@ def _require_approved_qt_runtime() -> None:
 def launch_qtquick(argv: list[str] | None = None) -> int:
     """Opt-in Qt Quick GUI preview; never silently replace the legacy GTK UI."""
     _require_approved_qt_runtime()
+    qml = qml_entrypoint()
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("GoreeCloud Index — Qt Quick Preview")
@@ -444,9 +441,6 @@ def launch_qtquick(argv: list[str] | None = None) -> int:
     engine = QQmlApplicationEngine()
     try:
         engine.rootContext().setContextProperty("indexBackend", bridge)
-        qml = Path(str(files("goreecloud_index").joinpath("qtquick/Main.qml")))
-        if not qml.is_file():
-            raise RuntimeError("Installed Qt Quick UI resources are unavailable")
         engine.load(QUrl.fromLocalFile(str(qml)))
         if not engine.rootObjects():
             raise RuntimeError("Qt Quick UI could not load")

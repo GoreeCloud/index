@@ -44,6 +44,8 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("gui", help="Open the legacy GTK Linux development preview")
     commands.add_parser("gui-qt", help="Open the opt-in Qt Quick 6.12 migration preview")
+    qt_doctor = commands.add_parser("qt-doctor", help="Check Qt preview runtime without opening Index data")
+    qt_doctor.add_argument("--json", action="store_true", help="Emit machine-readable preflight results")
     add = commands.add_parser("add", help="Opt in a directory for local indexing")
     add.add_argument("directory")
     add.add_argument("--content", action="store_true", help="Also index bounded text contents")
@@ -84,6 +86,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "qt-doctor":
+        from .qt_runtime import inspect_qt_runtime
+        report = inspect_qt_runtime()
+        if args.json:
+            print(json.dumps(report))
+        else:
+            print("Qt preview preflight: " + ("pass" if report["preflight_ok"] else "blocked"))
+            print(f'Required Qt: {report["required_qt"]}; detected: {report["detected_qt"] or "unavailable"}')
+            for issue in report["issues"]:
+                print(f"- {issue}")
+            print(report["scope"])
+        return 0 if report["preflight_ok"] else 1
     if args.command == "gui-qt":
         try:
             from .qtquick_app import launch_qtquick

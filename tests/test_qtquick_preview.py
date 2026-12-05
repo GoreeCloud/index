@@ -286,6 +286,17 @@ class QtQuickPreviewTests(unittest.TestCase):
         with patch.object(qtquick_app, "qVersion", return_value="6.12.0"):
             qtquick_app._require_approved_qt_runtime()
 
+    def test_missing_qml_does_not_initialize_gui_or_private_index(self):
+        from goreecloud_index import qtquick_app
+        with patch.object(qtquick_app, "qVersion", return_value="6.12.0"), \
+             patch.object(qtquick_app, "qml_entrypoint", side_effect=RuntimeError("missing QML")), \
+             patch.object(qtquick_app, "QGuiApplication") as app, \
+             patch.object(qtquick_app, "IndexBridge") as bridge:
+            with self.assertRaisesRegex(RuntimeError, "missing QML"):
+                qtquick_app.launch_qtquick([])
+            app.assert_not_called()
+            bridge.assert_not_called()
+
     def test_opt_in_launcher_closes_qml_before_releasing_backend(self):
         """A normal Qt quit must not evaluate live QML against null backend."""
         import subprocess
