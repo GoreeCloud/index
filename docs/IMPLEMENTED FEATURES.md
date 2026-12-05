@@ -16,3 +16,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Strict `modified-from:` (inclusive) and `modified-before:` (exclusive) UTC calendar date filters apply to indexed modification timestamps for files/folders, combine with existing filters, and preserve consent checks. No new schema or dependency.
 
 - Equal-ranked file results have deterministic binary-path tie-breaking before the limit. Disposable metadata-only search/scan benchmark measures full-scan baseline and validates edit, deletion, exclusion and revocation; no live indexing claim.
+
+- Write-efficient manual refresh: fully identical rows remain untouched, FTS updates only on changed/new/deleted rows, and memory-only seen-path reconciliation preserves existing complete/partial/canceled scan semantics. Opted-in content is still read; no background monitor or schema migration.

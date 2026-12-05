@@ -14,6 +14,7 @@ import os
 import stat
 import time
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -116,7 +117,12 @@ def scan_root(store: IndexStore, root: Root, limit: int = MAX_FILES_PER_ROOT,
             raise ValueError(f"Indexed root is not a directory: {path}")
         root_device = root_stat.st_dev
 
-        with store.connect() as conn:
+        with closing(store.connect()) as conn, conn:
+            # The seen-path registry is connection-local and memory-only. It
+            # distinguishes unchanged rows from missing rows without writing
+            # their generation or causing FTS maintenance on every refresh.
+            conn.execute("PRAGMA temp_store = MEMORY")
+            conn.execute("CREATE TEMP TABLE scan_seen (path TEXT PRIMARY KEY) WITHOUT ROWID")
             check_cancel()
             # Serialize with root and exclusion consent changes before scanning.
             conn.execute("BEGIN IMMEDIATE")
@@ -244,12 +250,23 @@ def scan_root(store: IndexStore, root: Root, limit: int = MAX_FILES_PER_ROOT,
                                size=excluded.size, mtime_ns=excluded.mtime_ns,
                                content=excluded.content, generation=excluded.generation,
                                device=excluded.device, inode=excluded.inode,
-                               ctime_ns=excluded.ctime_ns""",
+                               ctime_ns=excluded.ctime_ns
+                               WHERE items.root IS NOT excluded.root
+                                  OR items.name IS NOT excluded.name
+                                  OR items.extension IS NOT excluded.extension
+                                  OR items.mime IS NOT excluded.mime
+                                  OR items.size IS NOT excluded.size
+                                  OR items.mtime_ns IS NOT excluded.mtime_ns
+                                  OR items.content IS NOT excluded.content
+                                  OR items.device IS NOT excluded.device
+                                  OR items.inode IS NOT excluded.inode
+                                  OR items.ctime_ns IS NOT excluded.ctime_ns""",
                             (str(entry), root.path, name,
                              "" if is_dir else entry.suffix.lower().lstrip("."),
                              mime, st.st_size, st.st_mtime_ns, content, generation,
                              st.st_dev, st.st_ino, st.st_ctime_ns),
                         )
+                        conn.execute("INSERT INTO scan_seen(path) VALUES (?)", (str(entry),))
                         count += 1
                     except (OSError, ValueError):
                         errors += 1
@@ -258,8 +275,8 @@ def scan_root(store: IndexStore, root: Root, limit: int = MAX_FILES_PER_ROOT,
             # A root may be replaced after the last fwalk entry and before
             # stale-row reconciliation. Recheck the pathname against the
             # approved open inode before treating this as a complete scan.
-            # A mismatch is a partial failure: never delete old generation
-            # entries or report success for a replaced root.
+            # A mismatch is a partial failure: never reconcile unseen rows
+            # or report success for a replaced root.
             if errors == 0 and not truncated:
                 try:
                     final_device, final_inode = root_identity(path)
@@ -272,8 +289,9 @@ def scan_root(store: IndexStore, root: Root, limit: int = MAX_FILES_PER_ROOT,
             check_cancel()
             if errors == 0 and not truncated:
                 removed = conn.execute(
-                    "DELETE FROM items WHERE root = ? AND generation != ?",
-                    (root.path, generation),
+                    "DELETE FROM items WHERE root = ? AND NOT EXISTS "
+                    "(SELECT 1 FROM scan_seen WHERE scan_seen.path = items.path)",
+                    (root.path,),
                 ).rowcount
     finally:
         os.close(root_fd)
