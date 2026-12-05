@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from .apps import Application, list_applications, rank_applications
 from .calculator import calculate
-from .search import search_files
+from .search import parse_query, search_files
 from .storage import IndexStore
 
 
@@ -45,6 +45,8 @@ def collect_hits(
         raise ValueError("Search query is too long")
 
     query = query.strip()
+    if mode == "all" and parse_query(query)[1]:
+        mode = "files"
     hits: list[PaletteHit] = []
     if mode in {"all", "apps"}:
         apps = applications if applications is not None else list_applications()

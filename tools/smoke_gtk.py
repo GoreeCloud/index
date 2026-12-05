@@ -80,6 +80,10 @@ def main() -> int:
                 assert not app.busy
                 assert "Scan failed" in app.status_label.get_text()
                 app._select_mode("all")
+                app.search_entry.set_text("name:index min-size:bad")
+                assert app.hits == [], "Invalid file filters cannot broaden All results"
+                assert "File search unavailable" in app.status_label.get_text()
+                app.search_entry.set_text("")
                 assert app.search_entry.get_at_context() is not None
                 # Native app icons come from the local Gio registry; no
                 # image download or generic override when one is supplied.

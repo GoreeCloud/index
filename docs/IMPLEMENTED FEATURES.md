@@ -10,3 +10,5 @@ I maintain this source-side inventory separately from planned functionality. Ind
 - Unsigned development Debian candidate; isolated lifecycle and CI evidence, not qualified Stable release.
 
 Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security](SECURITY.md), [packaging](LINUX-PACKAGING.md), tests/. Physical desktop, actual portal handlers, Orca, installed primary Qt and legal distribution gates remain open. No Windows implementation, clipboard history, live monitoring, OCR, AI or extensions.
+
+- Conjunctive filename, minimum/maximum indexed byte size, kind, extension and path filters; file-only scope in All mode for recognized restrictions. Size excludes folders, and existing root/exclusion revocation checks remain in effect.

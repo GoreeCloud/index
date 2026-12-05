@@ -11,3 +11,5 @@ I prioritize Linux native daily-use readiness, not feature count. Current phase:
 7. Release: exact-source tests, real desktop/Orca, UI design acceptance, dependency and license review, signed multi-distribution package lifecycle and rollback. Windows later.
 
 No calendar deadline or Stable status is implied. [Migration gates](LINUX_UI_MIGRATION.md), [Qt licensing gate](QT_RUNTIME_RELEASE_LICENSE_GATE.md).
+
+Initial advanced metadata filters (literal filename and inclusive byte ranges) implemented; incremental indexing, fuzzy retrieval and extraction remain open.

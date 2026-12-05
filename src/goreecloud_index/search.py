@@ -1,4 +1,4 @@
-"""Parameterized local search with deliberately limited filter syntax."""
+"""Parameterized local search with bounded, conjunctive filter syntax."""
 
 from __future__ import annotations
 
@@ -25,6 +25,21 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+MAX_FILE_SIZE = (1 << 63) - 1
+SIZE_FILTERS = {"min-size", "max-size"}
+FILE_FILTERS = {"kind", "ext", "path", "name"} | SIZE_FILTERS
+
+
+def _parse_size(value: str) -> int:
+    # ASCII decimal byte counts only, within SQLite's signed integer range.
+    if not re.fullmatch(r"[0-9]{1,19}", value):
+        raise ValueError("File size must be a nonnegative decimal byte count")
+    size = int(value)
+    if size > MAX_FILE_SIZE:
+        raise ValueError("File size exceeds the supported range")
+    return size
+
+
 def parse_query(query: str) -> tuple[list[str], dict[str, str]]:
     if len(query) > MAX_QUERY_CHARS:
         raise ValueError("Search query is too long")
@@ -39,18 +54,26 @@ def parse_query(query: str) -> tuple[list[str], dict[str, str]]:
         if ":" in part:
             key, value = part.split(":", 1)
             key = key.lower()
-            if key in {"kind", "ext", "path"}:
+            if key in FILE_FILTERS:
                 # Never silently drop or truncate a user-specified restriction:
                 # an invalid filter must not broaden the set of local results.
-                if not value or len(value) > 128:
+                if not value or not value.strip() or "\x00" in value or len(value) > 128:
                     raise ValueError(f"Invalid {key} search filter")
                 if key == "kind" and value.lower() not in valid_kinds:
                     raise ValueError("Unsupported kind search filter")
                 if key in filters:
                     raise ValueError(f"Repeated {key} search filter")
+                if key in SIZE_FILTERS:
+                    _parse_size(value)
                 filters[key] = value
                 continue
         terms.append(part)
+    if SIZE_FILTERS.intersection(filters):
+        if filters.get("kind", "").lower() in {"folder", "directory"}:
+            raise ValueError("Size filters apply to files, not folders")
+        if ("min-size" in filters and "max-size" in filters
+                and _parse_size(filters["min-size"]) > _parse_size(filters["max-size"])):
+            raise ValueError("Minimum file size exceeds maximum file size")
     return terms, filters
 
 
@@ -105,6 +128,19 @@ def search_files(store: IndexStore, query: str = "", limit: int = 40) -> list[Fi
     if path := filters.get("path"):
         clauses.append("i.path LIKE ? ESCAPE '\\'")
         params.append("%" + _escape_like(path) + "%")
+
+    if name := filters.get("name"):
+        clauses.append("i.name LIKE ? ESCAPE '\\'")
+        params.append("%" + _escape_like(name) + "%")
+    if SIZE_FILTERS.intersection(filters):
+        # Directory st_size is not recursive content size.
+        clauses.append("i.mime != 'inode/directory'")
+        if "min-size" in filters:
+            clauses.append("i.size >= ?")
+            params.append(_parse_size(filters["min-size"]))
+        if "max-size" in filters:
+            clauses.append("i.size <= ?")
+            params.append(_parse_size(filters["max-size"]))
 
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     sql = ("SELECT i.path, i.name, i.mime, i.size, i.mtime_ns, "
