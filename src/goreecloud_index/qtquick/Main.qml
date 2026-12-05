@@ -263,21 +263,29 @@ ApplicationWindow {
                     }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
-                        Image {
-                            objectName: "indexResultIcon" + index
-                            source: modelData.iconData || ""
-                            visible: source.toString().length > 0 && status === Image.Ready
-                            readonly property bool iconReady: status === Image.Ready
+                        Item {
+                            objectName: "indexIconLane" + index
+                            Layout.minimumWidth: 28
                             Layout.preferredWidth: 28
+                            Layout.maximumWidth: 28
                             Layout.preferredHeight: 28
-                            fillMode: Image.PreserveAspectFit
-                            cache: false
                             Accessible.ignored: true
+                            Image {
+                                objectName: "indexResultIcon" + index
+                                anchors.fill: parent
+                                source: modelData.iconData || ""
+                                visible: source.toString().length > 0 && status === Image.Ready
+                                readonly property bool iconReady: status === Image.Ready
+                                fillMode: Image.PreserveAspectFit
+                                cache: false
+                                Accessible.ignored: true
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; Layout.minimumWidth: 0
                             spacing: 3
                             Text {
+                                objectName: "indexResultTitle" + index
                                 Layout.fillWidth: true; text: modelData.title
                                 textFormat: Text.PlainText; elide: Text.ElideRight
                                 color: win.selected === index ? win.onAccentSurface : win.foreground

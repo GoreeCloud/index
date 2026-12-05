@@ -21,7 +21,7 @@ from PySide6.QtQuickControls2 import QQuickStyle
 
 from .apps import Application
 from .qt_gio import launch_qt_application, list_qt_applications
-from .gio_apps_helper import MAX_ICON_NAMES, valid_icon_name
+from .gio_apps_helper import MAX_ICON_NAMES, valid_app_id, valid_icon_name
 from .palette import PaletteHit, collect_hits
 from .qt_portal import cancel_pending_qt_portals, request_open_qt_fd
 from .qt_runtime import APPROVED_QT_RUNTIME, qml_entrypoint
@@ -197,9 +197,19 @@ class IndexBridge(QObject):
         """Resolve only registered theme names to bounded in-memory PNGs.
 
         No desktop-entry paths, arbitrary image URLs, disk cache, or file
-        preview. Native Qt theme loading handles local installed theme assets.
+        preview. When named metadata is absent, try only the exact registered
+        desktop-ID stem. Native Qt theme loading handles local theme assets.
         """
-        names = self._icon_names.get(app_id)
+        if app_id not in self._icon_names:
+            return ""
+        names = self._icon_names[app_id]
+        # Some desktop entries use file-backed artwork. Never open that path;
+        # a separately registered theme icon with the exact desktop ID is a
+        # safe conventional alternative. No fuzzy names or generic glyphs.
+        if names is None and valid_app_id(app_id):
+            stem = app_id.removesuffix(".desktop")
+            if valid_icon_name(stem):
+                names = (stem,)
         if (not isinstance(names, tuple) or not 0 < len(names) <= MAX_ICON_NAMES
                 or not all(valid_icon_name(name) for name in names)):
             return ""
