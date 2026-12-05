@@ -79,7 +79,8 @@ def _read_text(path: Path | _AnchoredFile, size: int, enabled: bool) -> str:
 
 
 def scan_root(store: IndexStore, root: Root, limit: int = MAX_FILES_PER_ROOT,
-              *, cancel: Callable[[], bool] | None = None) -> ScanReport:
+              *, cancel: Callable[[], bool] | None = None,
+              require_same_grant: bool = False) -> ScanReport:
     """Scan with optional cooperative rollback for application shutdown.
 
     Check before and inside the database transaction. A ScanCanceled
@@ -139,6 +140,13 @@ def scan_root(store: IndexStore, root: Root, limit: int = MAX_FILES_PER_ROOT,
                     f"Root identity changed or is unbound; reauthorize before scanning: {root.path}"
                 )
             include_content = bool(consent["include_content"])
+            # Foreground watch sessions bind dispatch to the admitted grant
+            # snapshot, not a later grant for the same pathname. The check
+            # is inside the serialized consent transaction, before traversal.
+            if require_same_grant and (
+                include_content, consent["device"], consent["inode"]
+            ) != (root.include_content, root.device, root.inode):
+                raise ValueError("Watch grant changed before scan")
             excluded = tuple(
                 str(row["path"]) for row in conn.execute(
                     "SELECT path FROM exclusions WHERE root = ?", (root.path,)

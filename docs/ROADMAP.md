@@ -21,3 +21,5 @@ Selected-root reconciliation is available as a bounded core/CLI primitive for a 
 Internal dirty-root scheduling/coalescing and scoped overflow hints implemented; native event adapter, session authorization lifecycle, actual dispatch, periodic missed-event recovery and battery-aware background operation remain open.
 
 Native nonrecursive root-event adapter is available for explicit caller-owned sessions. Next: lifecycle and permission-aware dispatch, recursive coverage with bounded watch counts, periodic missed-event recovery, and battery-aware background scheduling.
+
+Finite foreground root-watch sessions and periodic reconciliation implemented; recursive watch coverage, hard resource/power qualification, installed GUI/session lifecycle, system service and subtree-only traversal remain open.

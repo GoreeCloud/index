@@ -168,6 +168,21 @@ class RootEventAdapter:
                 raise WatchInvalidated("Watch grant or root identity changed")
 
     @property
+    def grants(self) -> tuple[Root, ...]:
+        """Immutable admitted root snapshot; never grants authority itself."""
+        return self._grants
+
+    def validate(self) -> None:
+        """Recheck session scope, closing it on failure without reading events."""
+        if self.closed:
+            raise WatchInvalidated("Filesystem watch is closed")
+        try:
+            self._validate()
+        except BaseException:
+            self.close()
+            raise
+
+    @property
     def closed(self) -> bool:
         return self._fd < 0
 

@@ -24,3 +24,5 @@ Status: v0.1.0 development preview; no signed Stable installer or release is rep
 - Added internal bounded dirty-root scheduling and overflow reconciliation foundation, virtual-clock and consent integration fixtures; established Index signature tagline in README and CLI help.
 
 - Added native Linux root-directory inotify adapter, bounded event decoding and synthetic real-kernel integration fixtures; no unattended monitoring.
+
+- Connected native root events, dirty-root queue and consent-checked scanner into an explicit finite foreground session, with periodic missed-event reconciliation and signal-aware CLI.

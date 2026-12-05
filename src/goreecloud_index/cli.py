@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sqlite3
 import sys
 
@@ -70,6 +71,13 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--json", action="store_true", help="Machine-readable root scan reports")
     scan.add_argument("--root", action="append", metavar="DIRECTORY",
                       help=f"Refresh only this existing indexed root; repeat up to {MAX_SELECTED_ROOTS} times")
+    watch = commands.add_parser("watch", help="Run an explicit finite foreground indexing preview")
+    watch.add_argument("--root", action="append", required=True, metavar="DIRECTORY",
+                       help=f"Exact existing root; repeat up to {MAX_SELECTED_ROOTS} times")
+    watch.add_argument("--seconds", type=int, default=60, help="Session duration (2–3600 seconds)")
+    watch.add_argument("--reconcile-seconds", type=int, default=60,
+                       help="Periodic full-root refresh interval (15–3600 seconds)")
+    watch.add_argument("--json", action="store_true", help="Aggregate end-of-session report")
     search = commands.add_parser("search", help="Search the local index")
     search.add_argument("query", nargs="*", help="Terms and kind:/ext:/path:/name:/min-size:/max-size:/modified-from:/modified-before: filters")
     search.add_argument("--json", action="store_true", help="Emit machine-readable results")
@@ -178,6 +186,33 @@ def main(argv: list[str] | None = None) -> int:
             # Empty or partial scans are not successful refreshes.
             if no_roots or partial:
                 return 1
+        elif args.command == "watch":
+            from .watch import watch_session
+            interrupted = 0
+
+            def stop(signum, _frame):
+                nonlocal interrupted
+                interrupted = signum
+
+            previous = {}
+            try:
+                for signum in (signal.SIGINT, signal.SIGTERM):
+                    previous[signum] = signal.signal(signum, stop)
+                report = watch_session(store, args.root, seconds=args.seconds,
+                                       reconcile_seconds=args.reconcile_seconds,
+                                       cancel=lambda: bool(interrupted))
+            finally:
+                for signum, handler in previous.items():
+                    signal.signal(signum, handler)
+            if args.json:
+                print(json.dumps(report.__dict__))
+            else:
+                print(f"Watch {report.status}: {report.completed_batches} completed batches, "
+                      f"{report.completed_root_scans} completed root scans, "
+                      f"{report.indexed_entries} entries visited.")
+            if interrupted:
+                return 128 + interrupted
+            return 0 if report.status == "elapsed" else 1
         elif args.command == "search":
             results = search_files(store, " ".join(args.query), args.limit)
             if args.json:
