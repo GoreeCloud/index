@@ -563,3 +563,7 @@ The adaptive palette at 520 logical pixels or wider uses one Settings button ins
 ### Compact search scope
 
 The adaptive palette replaces the persistent category strip with a single scope selector in the results header. Ctrl+Shift+F opens the local scope dialog even from compact idle. Choose All, Applications, Files or Actions without changing the query; existing Ctrl+1–4 shortcuts remain. The dialog includes inert examples of the existing conjunctive file filters. Constrained layouts retain the direct scope buttons. No new parsing rules, grants or persistence.
+
+### Optional selected-result preview
+
+On eligible adaptive layouts at least 620 logical pixels wide with text scaling up to 125%, Preview (Ctrl+Shift+P) opens a side pane using only existing result metadata and registered application icons. Arrow keys or a single click select; double click, Enter or the pane action explicitly activates. Without the preview, existing single-click activation remains. No file contents, thumbnails, new filesystem access, persistent history or network. Preview clears when no matching result remains and hides on constrained layouts. Opaque surfaces remain until compositor blur support is independently qualified.

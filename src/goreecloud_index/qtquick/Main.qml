@@ -27,6 +27,21 @@ ApplicationWindow {
     // A section is a contiguous run of related hits, never an extra result.
     readonly property bool contextualGroups: adaptivePalette && width >= 520
     readonly property bool consolidatedSettings: adaptivePalette && width >= 520
+    property bool previewRequested: false
+    readonly property bool previewAvailable: adaptivePalette && width >= 620
+        && textScale <= 1.25 && !compactIdle
+    readonly property bool previewVisible: previewAvailable && previewRequested
+        && !indexBackend.busy && indexBackend.results.length > 0
+    // Inert result metadata only. No new file access, content reads, thumbnail
+    // generation, network request, clipboard action, or persistent history.
+    readonly property var previewHit: previewVisible && selected >= 0
+        && selected < indexBackend.results.length ? indexBackend.results[selected] : null
+    function togglePreview() {
+        if (previewAvailable && indexBackend.results.length && !indexBackend.busy) {
+            previewRequested = !previewRequested
+            query.forceActiveFocus()
+        }
+    }
     function resultGroup(kind) {
         if (kind === "copy") return "Calculator"
         if (kind === "app") return "Applications"
@@ -91,6 +106,7 @@ ApplicationWindow {
     }
     function collapsePalette() {
         suggestionsRequested = false; selected = 0; mode = "all"
+        previewRequested = false
         query.clear()
         indexBackend.refresh(query.text, mode)
         query.forceActiveFocus()
@@ -118,6 +134,11 @@ ApplicationWindow {
         sequences: ["Ctrl+Shift+F"]
         enabled: win.contextualGroups && !win.dialogOpen
         onActivated: scopeDialog.open()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+P"]
+        enabled: win.previewAvailable && !win.dialogOpen
+        onActivated: win.togglePreview()
     }
     Connections {
         target: indexBackend
@@ -308,6 +329,11 @@ ApplicationWindow {
                 }
                 Text { text: indexBackend.results.length + " results"; color: win.secondary; font.pixelSize: Math.round((11) * win.textScale) }
             }
+            RowLayout {
+                visible: !win.compactIdle
+                Layout.fillWidth: true; Layout.fillHeight: true
+                Layout.minimumHeight: Math.max(68, 50 * win.textScale)
+                spacing: 12
             ListView {
                 id: hits; objectName: "indexResults"
                 visible: !win.compactIdle
@@ -411,7 +437,87 @@ ApplicationWindow {
                     MouseArea {
                         anchors.fill: parent
                         anchors.topMargin: resultEntry.groupHeight
-                        onClicked: { win.selected = index; indexBackend.activate(index) }
+                        onClicked: {
+                            win.selected = index
+                            if (!win.previewVisible) indexBackend.activate(index)
+                            else query.forceActiveFocus()
+                        }
+                        onDoubleClicked: if (win.previewVisible) indexBackend.activate(index)
+                    }
+                }
+            }
+                Rectangle {
+                    visible: win.previewVisible
+                    Layout.fillHeight: true; Layout.preferredWidth: 1
+                    color: win.outline
+                }
+                ScrollView {
+                    objectName: "indexPreviewPane"
+                    visible: win.previewVisible
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: Math.round(bodyScroll.width * 0.35)
+                    Layout.minimumWidth: 180
+                    Layout.maximumWidth: 240
+                    clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                    id: previewScroll
+                    ColumnLayout {
+                        width: previewScroll.availableWidth
+                        spacing: 8
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Selected result"
+                            color: win.secondary; font.bold: true
+                            font.pixelSize: Math.round(11 * win.textScale)
+                        }
+                        Image {
+                            objectName: "indexPreviewIcon"
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 52; Layout.preferredHeight: 52
+                            source: win.previewHit && win.previewHit.kind === "app"
+                                ? win.previewHit.iconData || "" : ""
+                            visible: status === Image.Ready
+                            fillMode: Image.PreserveAspectFit; cache: false
+                            Accessible.ignored: true
+                        }
+                        Text {
+                            objectName: "indexPreviewTitle"
+                            Layout.fillWidth: true
+                            text: win.previewHit ? win.previewHit.title : ""
+                            textFormat: Text.PlainText; wrapMode: Text.Wrap
+                            color: win.foreground; font.bold: true
+                            font.pixelSize: Math.round(17 * win.textScale)
+                        }
+                        Text {
+                            objectName: "indexPreviewKind"
+                            Layout.fillWidth: true
+                            text: win.previewHit ? win.resultGroup(win.previewHit.kind) : ""
+                            color: win.accent; font.pixelSize: Math.round(11 * win.textScale)
+                        }
+                        Text {
+                            objectName: "indexPreviewDetail"
+                            Layout.fillWidth: true
+                            text: win.previewHit ? win.previewHit.subtitle : ""
+                            textFormat: Text.PlainText; wrapMode: Text.Wrap
+                            color: win.secondary; font.pixelSize: Math.round(12 * win.textScale)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Metadata only. No file content opened."
+                            visible: win.previewHit && win.previewHit.kind === "file"
+                            textFormat: Text.PlainText; wrapMode: Text.WordWrap
+                            color: win.secondary; font.pixelSize: Math.round(11 * win.textScale)
+                        }
+                        CloudButton {
+                            objectName: "indexPreviewActivate"
+                            Layout.fillWidth: true; uiTokens: win
+                            text: !win.previewHit ? "Open" : win.previewHit.kind === "copy" ? "Copy"
+                                : win.previewHit.kind === "scan" ? "Rescan"
+                                : win.previewHit.kind === "add" ? "Choose folder" : "Open"
+                            enabled: win.previewHit !== null && !indexBackend.busy
+                            onClicked: win.activateSelected()
+                        }
                     }
                 }
             }
@@ -453,6 +559,15 @@ ApplicationWindow {
                     Accessible.name: "Local appearance preferences"
                     onClicked: themeDialog.open()
                     Layout.preferredWidth: win.compact ? 34 : 100
+                }
+                CloudButton {
+                    objectName: "indexPreviewToggle"
+                    visible: win.previewAvailable && indexBackend.results.length > 0
+                    enabled: !indexBackend.busy
+                    uiTokens: win; text: win.previewVisible ? "Hide preview" : "Preview"
+                    Accessible.name: text
+                    Accessible.description: "Show selected result metadata. Control Shift P."
+                    onClicked: win.togglePreview()
                 }
                 CloudButton {
                     objectName: "indexSettingsButton"
