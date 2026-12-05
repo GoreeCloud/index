@@ -559,3 +559,7 @@ On the adaptive palette at 520 logical pixels or wider, contiguous ranked hits s
 ### Consolidated local settings
 
 The adaptive palette at 520 logical pixels or wider uses one Settings button instead of separate Folders and Appearance controls. Ctrl+, opens a local settings menu even from compact idle. Menu actions lead to the existing permission and appearance dialogs; opening or closing the menu does not grant access, change preferences or alter a query. Small-display and large-text fallback retain the direct controls. No global shortcut or new permission.
+
+### Compact search scope
+
+The adaptive palette replaces the persistent category strip with a single scope selector in the results header. Ctrl+Shift+F opens the local scope dialog even from compact idle. Choose All, Applications, Files or Actions without changing the query; existing Ctrl+1–4 shortcuts remain. The dialog includes inert examples of the existing conjunctive file filters. Constrained layouts retain the direct scope buttons. No new parsing rules, grants or persistence.

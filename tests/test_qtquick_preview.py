@@ -43,6 +43,92 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_adaptive_scope_picker_preserves_query_and_filters(self):
+        from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer, Qt
+        from PySide6.QtGui import QAccessible
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtTest import QTest
+        from goreecloud_index.qtquick_app import IndexBridge
+
+        self.store.add_root(self.root)
+        scan_root(self.store, self.store.roots()[0])
+        with patch("goreecloud_index.qtquick_app._qt_screen_sizes",
+                   return_value=[(1920, 1080)]):
+            bridge = IndexBridge(self.store, applications=[
+                Application("report.desktop", "Report Editor", "Synthetic app")])
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(100, loop.quit)
+            loop.exec()
+        def obj(name):
+            result = window.findChild(QObject, name)
+            if result is None:
+                # Repeater delegates may have only visual parentage.
+                dialog = window.findChild(QObject, "indexScopeDialog")
+                stack = [dialog.property("contentItem")]
+                while stack:
+                    item = stack.pop()
+                    if item.objectName() == name:
+                        result = item
+                        break
+                    stack.extend(item.childItems())
+            self.assertIsNotNone(result, name)
+            return result
+        def press(name):
+            QAccessible.queryAccessibleInterface(obj(name)).actionInterface().doAction("Press")
+            settle()
+        try:
+            settle()
+            self.assertTrue(window.property("contextualGroups"))
+            self.assertTrue(window.property("compactIdle"))
+            query = obj("indexSearchField")
+            dialog = obj("indexScopeDialog")
+            query.forceActiveFocus()
+            window.requestActivate()
+            settle()
+            QTest.keyClick(window, Qt.Key_F, Qt.ControlModifier | Qt.ShiftModifier)
+            settle()
+            self.assertTrue(dialog.property("visible"))
+            self.assertTrue(obj("indexScopeChoiceall").property("activeFocus"))
+            press("indexScopeClose")
+            self.assertTrue(window.property("compactIdle"))
+            self.assertTrue(query.property("activeFocus"))
+            query.setProperty("text", "report")
+            settle()
+            self.assertEqual([h["kind"] for h in bridge.results], ["app", "file"])
+            self.assertFalse(obj("indexScopeTrack").property("visible"))
+            self.assertTrue(obj("indexScopeButton").property("visible"))
+            press("indexScopeButton")
+            press("indexScopeChoicefiles")
+            self.assertFalse(dialog.property("visible"))
+            self.assertEqual(window.property("mode"), "files")
+            self.assertEqual(query.property("text"), "report")
+            self.assertEqual([h["kind"] for h in bridge.results], ["file"])
+            self.assertIn("Files", obj("indexScopeButton").property("text"))
+            self.assertTrue(query.property("activeFocus"))
+            QTest.keyClick(window, Qt.Key_2, Qt.ControlModifier)
+            settle()
+            self.assertEqual(window.property("mode"), "apps")
+            self.assertEqual([h["kind"] for h in bridge.results], ["app"])
+            press("indexScopeButton")
+            press("indexScopeChoiceall")
+            query.setProperty("text", "name:report min-size:1")
+            settle()
+            self.assertEqual([h["kind"] for h in bridge.results], ["file"])
+            query.setProperty("text", "name:report min-size:bad")
+            settle()
+            self.assertEqual(bridge.results, [])
+            self.assertFalse(self.store.roots()[0].include_content)
+        finally:
+            window.close()
+            del engine
+
     def test_consolidated_settings_routes_without_grants_or_query_changes(self):
         from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer, Qt
         from PySide6.QtGui import QAccessible
