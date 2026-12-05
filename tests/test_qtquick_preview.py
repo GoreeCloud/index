@@ -79,6 +79,61 @@ class QtQuickPreviewTests(unittest.TestCase):
             window.close()
             del engine
 
+    def test_real_themed_icon_renders_without_path_or_network_source(self):
+        from PySide6.QtCore import QObject, QUrl
+        from PySide6.QtGui import QIcon, QPixmap, QColor
+        from PySide6.QtQml import QQmlApplicationEngine
+        from goreecloud_index.qtquick_app import IndexBridge
+
+        root = Path(self.tmp.name) / "themes"
+        theme = root / "synthetic"
+        icons = theme / "48x48" / "apps"
+        icons.mkdir(parents=True)
+        (theme / "index.theme").write_text(
+            "[Icon Theme]\nName=Synthetic\nDirectories=48x48/apps\n"
+            "[48x48/apps]\nSize=48\nType=Fixed\nContext=Applications\n",
+            encoding="utf-8",
+        )
+        pixmap = QPixmap(48, 48)
+        pixmap.fill(QColor("#31786A"))
+        self.assertTrue(pixmap.save(str(icons / "fixture-editor.png"), "PNG"))
+        previous_name, previous_paths = QIcon.themeName(), QIcon.themeSearchPaths()
+        QIcon.setThemeSearchPaths([str(root)])
+        QIcon.setThemeName("synthetic")
+        engine = None
+        window = None
+        try:
+            bridge = IndexBridge(self.store, applications=[
+                Application("valid.desktop", "A Editor", "", ("fixture-editor",)),
+                Application("invalid.desktop", "B Invalid", "", ("/tmp/secret.png",)),
+                Application("missing.desktop", "C Missing", "", ("fixture-missing-icon",)),
+            ])
+            bridge.refresh("", "apps")
+            self.assertTrue(bridge.results[0]["iconData"].startswith("data:image/png;base64,"))
+            self.assertEqual(bridge.results[1]["iconData"], "")
+            self.assertEqual(bridge.results[2]["iconData"], "")
+            engine = QQmlApplicationEngine()
+            engine.rootContext().setContextProperty("indexBackend", bridge)
+            engine.load(QUrl.fromLocalFile(str(
+                Path(__file__).resolve().parents[1] / "src/goreecloud_index/qtquick/Main.qml")))
+            self.assertTrue(engine.rootObjects())
+            window = engine.rootObjects()[0]
+            self.app.processEvents()
+            content = window.findChild(QObject, "indexResults").property("contentItem")
+            rows = {r.objectName(): r for r in content.childItems()}
+            icon = rows["indexResultItem0"].findChild(QObject, "indexResultIcon0")
+            self.assertTrue(icon.property("iconReady"))
+            self.assertTrue(icon.property("visible"))
+            missing = rows["indexResultItem1"].findChild(QObject, "indexResultIcon1")
+            self.assertFalse(missing.property("visible"))
+            self.assertLessEqual(len(bridge._icon_cache), 128)
+        finally:
+            if window is not None:
+                window.close()
+            del engine
+            QIcon.setThemeSearchPaths(previous_paths)
+            QIcon.setThemeName(previous_name)
+
     def test_app_rank_before_cap_and_exact_id(self):
         from goreecloud_index.qtquick_app import IndexBridge
         apps = [Application(f"test-{n}.desktop", f"App {n:03d}", "Editor")

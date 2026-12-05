@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 from .apps import Application
-from .gio_apps_helper import valid_app_id
+from .gio_apps_helper import MAX_ICON_NAMES, valid_app_id, valid_icon_name
 
 SYSTEM_PYTHON = Path("/usr/bin/python3")
 MAX_REPLY_BYTES = 1_000_000
@@ -80,7 +80,13 @@ def list_qt_applications() -> list[Application]:
             type(description) is not str
         ) or len(name) > 256 or len(description) > 512:
             raise RuntimeError("Malformed installed application entry")
-        found.append(Application(app_id, name, description))
+        names = entry.get("icon_names", [])
+        # Untrusted/missing optional icon metadata must not break discovery.
+        icon = None
+        if (type(names) is list and len(names) <= MAX_ICON_NAMES
+                and all(valid_icon_name(name) for name in names)):
+            icon = tuple(names) or None
+        found.append(Application(app_id, name, description, icon))
     return found
 
 

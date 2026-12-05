@@ -263,6 +263,17 @@ ApplicationWindow {
                     }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                        Image {
+                            objectName: "indexResultIcon" + index
+                            source: modelData.iconData || ""
+                            visible: source.toString().length > 0 && status === Image.Ready
+                            readonly property bool iconReady: status === Image.Ready
+                            Layout.preferredWidth: 28
+                            Layout.preferredHeight: 28
+                            fillMode: Image.PreserveAspectFit
+                            cache: false
+                            Accessible.ignored: true
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true; Layout.minimumWidth: 0
                             spacing: 3
