@@ -547,3 +547,7 @@ Appearance, folder management and permission confirmation reuse rounded CloudBut
 ### Spotlight-inspired search-first palette
 
 The Qt preview places a large local search field at the top of a single continuous surface, uses a quiet scope strip and flat native-icon results, and moves folder/appearance settings into the footer. The signature tagline remains present. Contextual Enter-key hints reflect the existing selected action; clear search restores focus. Retains native window decorations and existing minimum geometry, keyboard/accessibility and permission semantics. No system-wide hotkey, compositor blur, automatic resizing or file preview is introduced.
+
+### Compact floating palette preview
+
+On displays with at least 520×440 logical startup geometry and text scale at most 150%, Index starts in a rounded frameless compact palette. Typing or explicitly opening suggestions expands it; the empty Enter key reveals suggestions rather than launching an app. Escape or the collapse button returns to the compact state; the close control exits. Drag the search glyph to request a compositor-native window move. Settings dialogs and scans expand to the established work-area height. Constrained displays and larger font preferences retain the decorated expanded layout. No global keyboard hook, forced topmost window, fake compositor blur or new permission. Wayland positioning remains compositor controlled.
