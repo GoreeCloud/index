@@ -539,3 +539,7 @@ The installed Qt preview presents the canonical tagline, a single segmented scop
 Qt application results use bounded named Gio theme identifiers, resolved by the native Qt icon theme to small in-memory PNGs. File-backed icons and arbitrary paths/URLs are ignored; missing icons remain text-only. No icon cache is persisted, no remote fetch is performed, and application activation still uses the existing exact desktop ID. The session cache is capped at 128 entries; native theme asset parsing remains part of the local Qt trust boundary.
 
 The result list reserves a fixed leading icon lane even when a themed image is missing or loading. For applications without named icon metadata, Index may resolve a separately installed theme icon whose name exactly equals the validated desktop-ID stem. It never reads the desktop entry's file-backed icon path, guesses an icon from a display name, or fetches a remote asset.
+
+### Refined permission and appearance dialogs
+
+Appearance, folder management and permission confirmation reuse rounded CloudButton controls and existing light/dark semantic roles. Scrollable dialog content accommodates compact work areas and font scaling; explicit close/confirm/cancel actions remain outside scrolling. Folder management explains the zero-grant state and disables rescan when no folder is authorized. No automatic grants, permission semantics or data changes.

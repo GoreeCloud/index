@@ -32,3 +32,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Qt native themed application icons: validated Gio.ThemedIcon names, bounded Qt-generated in-memory PNG data, text-only fallback, capped session cache; no arbitrary icon path, remote URL, new dependency or persisted icon data.
 
 - Fixed leading icon lane across all result types; exact desktop-ID theme fallback only when named icon metadata is absent. File-backed icon paths remain excluded; no generic or guessed application glyphs.
+
+- Rounded local appearance, folder permission and confirmation dialogs using existing CloudButton, scrollable content and explicit empty-state guidance. Disable rescan at zero grants; existing explicit consent actions retained.
