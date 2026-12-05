@@ -13,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from .apps import Application, launch_application, list_applications
+from .apps import Application, launch_application, list_applications, rank_applications
 from .portal import request_open_fd
 from .calculator import calculate
 from .scanner import scan_all, scan_root
@@ -513,12 +513,9 @@ class IndexApplication(Adw.Application):
         hits: list[Hit] = []
         search_error = ""
         if self.mode in ("all", "apps"):
-            for app in self.apps:
-                if not query or query.casefold() in (app.name + " " + app.description).casefold():
-                    hits.append(Hit("app", app.name, app.description or "Installed application",
-                                    app.app_id, "application-x-executable-symbolic", app))
-                if len(hits) >= 25:
-                    break
+            for app in rank_applications(self.apps, query):
+                hits.append(Hit("app", app.name, app.description or "Installed application",
+                                app.app_id, "application-x-executable-symbolic", app))
         if self.mode in ("all", "files"):
             try:
                 matches = search_files(self.store, query, 40)

@@ -1,0 +1,7 @@
+# Competitive objectives
+
+I develop Index as a privacy-first native Linux alternative to Spotlight, Raycast and Alfred, with Linux-specific references Albert, Vicinae, KRunner and FSearch. I target fast keyboard-first discovery, rich previews, safe actions, extension workflows and explicit consent. I do not claim parity or superiority.
+
+Initial shared application-ranking change prioritizes exact/prefix/name matches over description matches, before the cap. I reviewed Albert applications plugin [source at 2c4738009b91f8ceb4cf25b2de04490b3691fa76](https://github.com/albertlauncher/albert-plugin-applications/blob/2c4738009b91f8ceb4cf25b2de04490b3691fa76/src/pluginbase.cpp), specifically buildIndexItems and name/acronym/camel-case handling; upstream repo identifies MIT. The first-party implementation deliberately retains literal matching and does not import upstream code, Qt plugin machinery or new dependencies. Acronyms/fuzzy matching remain later evaluation. Broader upstream audit, advisories and compatibility review remain required before adoption. [Vicinae](https://github.com/vicinaehq/vicinae) is a launcher/extension reference, not adopted.
+
+Engineering targets (unmeasured): warm activation under 100 ms, indexed query p95 under 50 ms, idle core RSS under 100 MB and idle CPU under 0.5% on defined representative hardware; measure aggregate resources and optional model costs separately. Compare correctness, accessibility, privacy and failure behavior as well as speed.

@@ -1,0 +1,12 @@
+# Implemented features — development source
+
+I maintain this source-side inventory separately from planned functionality. Index v0.1.0 is a Linux development preview; GTK remains the default and Qt Quick 6.12.0 is opt-in.
+
+- Floating keyboard-first search window, All/Apps/Files/Actions, accessible selection and local appearance choices.
+- Shared application ranking (exact name, name prefix, word start, name substring, description and legacy boundary match); top 25 selected after ranking; activation still revalidates exact desktop ID via Gio. No learning or fuzzy matches.
+- Explicit identity-bound folder consent, metadata-first SQLite FTS5, separately enabled bounded text, exclusions, manual rescans, revocation checks and descriptor-pinned portal activation; no indexed script execution or pathname fallback.
+- Offline calculator and unit conversions, result copy, local CLI including doctor/JSON and qt-doctor.
+- Qt migration preview with QtDBus, isolated system Gio helper, consent/preferences dialogs, compact geometry, synthetic scaling/accessibility and cancellation tests.
+- Unsigned development Debian candidate; isolated lifecycle and CI evidence, not qualified Stable release.
+
+Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security](SECURITY.md), [packaging](LINUX-PACKAGING.md), tests/. Physical desktop, actual portal handlers, Orca, installed primary Qt and legal distribution gates remain open. No Windows implementation, clipboard history, live monitoring, OCR, AI or extensions.

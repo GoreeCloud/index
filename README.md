@@ -236,6 +236,7 @@ KDE, or Stable release.
   choice is retained only in the existing private Index SQLite database;
   selecting Auto is optional and does not change host-wide desktop settings.
 - Application listing and launching through Gio/freedesktop app registry.
+- Shared relevance ordering in both GTK and Qt palettes: exact app names, prefixes, word starts, name substrings and then description matches. Rank before the 25-app cap; keep the same substring match set for nonempty queries and exact registry-ID activation. No history, fuzzy matching or new dependencies.
 - Identity-bound consent for each authorized root (filesystem device + inode);
   stored search hits are hidden if a root is replaced or unbound.
 - Before returning an in-flight file search, Index rechecks the root's
