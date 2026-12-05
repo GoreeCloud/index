@@ -68,6 +68,16 @@ class QtQuickPreviewTests(unittest.TestCase):
             loop.exec()
         def obj(name):
             result = window.findChild(QObject, name)
+            if result is None:
+                # Repeater delegates may have only visual parentage.
+                dialog = window.findChild(QObject, "indexScopeDialog")
+                stack = [dialog.property("contentItem")]
+                while stack:
+                    item = stack.pop()
+                    if item.objectName() == name:
+                        result = item
+                        break
+                    stack.extend(item.childItems())
             self.assertIsNotNone(result, name)
             return result
         def press(name):
