@@ -24,3 +24,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Internal bounded dirty-root queue: fixed session scope, duplicate coalescing, quiet/max-delay windows, one in-flight lease, cooldown, overflow recovery hint and explicit scoped retry; synthetic integration reuses existing selected-root scanner. No native event adapter or automatic dispatch yet.
 
 - Internal native Linux inotify root-event adapter: explicit existing grant scope, descriptor-pinned admission, nonblocking bounded reads, root-only hints, overflow and fail-closed watch/identity/consent changes. Immediate children only; no automatic dispatch or recursive coverage.
+
+- Finite explicit foreground watch preview (`watch --root`): native event routing, existing coalescing, initial/periodic full-root reconciliation and strict admitted grant snapshot checked inside each scan transaction. Cooperative deadline/signal cancellation, fail-closed partial/invalidated stop, aggregate-only report; no daemon, recursive watch or autostart.
