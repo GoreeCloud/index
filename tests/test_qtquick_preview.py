@@ -122,6 +122,18 @@ class QtQuickPreviewTests(unittest.TestCase):
             content = window.findChild(QObject, "indexResults").property("contentItem")
             rows = {r.objectName(): r for r in content.childItems()}
             icon = rows["indexResultItem0"].findChild(QObject, "indexResultIcon0")
+            # A data: URL is decoded through Qt's asynchronous image loader.
+            # Wait for the real readiness signal, with a bounded deadline.
+            from PySide6.QtCore import QEventLoop, QTimer
+            loop = QEventLoop()
+            timeout = QTimer()
+            timeout.setSingleShot(True)
+            timeout.timeout.connect(loop.quit)
+            icon.iconReadyChanged.connect(loop.quit)
+            if not icon.property("iconReady"):
+                timeout.start(3000)
+                loop.exec()
+                timeout.stop()
             self.assertTrue(icon.property("iconReady"))
             self.assertTrue(icon.property("visible"))
             missing = rows["indexResultItem1"].findChild(QObject, "indexResultIcon1")
