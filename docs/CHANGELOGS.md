@@ -14,3 +14,5 @@ Status: v0.1.0 development preview; no signed Stable installer or release is rep
 - Added literal filename and inclusive byte-range metadata filters; explicit file filters scope All results, with strict invalid/conflicting input rejection. No schema or dependency changes.
 
 - Added strict UTC modification-date range filters and synthetic boundary, invalid-input, palette scope, stale metadata and revocation tests; no schema/dependency changes.
+
+- Added bounded synthetic full-scan/search benchmark and deterministic file-result tie-breaking; no schema or dependency changes.

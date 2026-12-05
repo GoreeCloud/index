@@ -12,4 +12,4 @@ I prioritize Linux native daily-use readiness, not feature count. Current phase:
 
 No calendar deadline or Stable status is implied. [Migration gates](LINUX_UI_MIGRATION.md), [Qt licensing gate](QT_RUNTIME_RELEASE_LICENSE_GATE.md).
 
-Initial advanced metadata filters (literal filename and inclusive byte ranges) implemented; incremental indexing, fuzzy retrieval and extraction remain open.
+Initial advanced metadata filters (literal filename, inclusive byte ranges and UTC modification dates) implemented. Bounded synthetic full-scan benchmark and deterministic file-result ties establish a repeatable baseline; incremental indexing, fuzzy retrieval and extraction remain open.

@@ -115,7 +115,7 @@ def search_files(store: IndexStore, query: str = "", limit: int = 40) -> list[Fi
                "i.device IS NOT NULL", "i.inode IS NOT NULL",
                "i.ctime_ns IS NOT NULL"]
     params: list[object] = list(trusted)
-    sort = "i.mtime_ns DESC, i.name COLLATE NOCASE"
+    sort = "i.mtime_ns DESC, i.name COLLATE NOCASE, i.path COLLATE BINARY"
     words = re.findall(r"[^\W_]+", " ".join(terms), flags=re.UNICODE)
     # Never silently omit search words: results must satisfy every requested
     # term rather than broadening a user's explicit local-search constraints.
@@ -130,7 +130,7 @@ def search_files(store: IndexStore, query: str = "", limit: int = 40) -> list[Fi
         match = " AND ".join('"' + word.replace('"', '""') + '"*' for word in words)
         clauses.append("items_fts MATCH ?")
         params.append(match)
-        sort = "bm25(items_fts), i.name COLLATE NOCASE"
+        sort = "bm25(items_fts), i.name COLLATE NOCASE, i.path COLLATE BINARY"
 
     kind = filters.get("kind", "").lower()
     if kind in {"folder", "directory"}:
