@@ -543,3 +543,7 @@ The result list reserves a fixed leading icon lane even when a themed image is m
 ### Refined permission and appearance dialogs
 
 Appearance, folder management and permission confirmation reuse rounded CloudButton controls and existing light/dark semantic roles. Scrollable dialog content accommodates compact work areas and font scaling; explicit close/confirm/cancel actions remain outside scrolling. Folder management explains the zero-grant state and disables rescan when no folder is authorized. No automatic grants, permission semantics or data changes.
+
+### Spotlight-inspired search-first palette
+
+The Qt preview places a large local search field at the top of a single continuous surface, uses a quiet scope strip and flat native-icon results, and moves folder/appearance settings into the footer. The signature tagline remains present. Contextual Enter-key hints reflect the existing selected action; clear search restores focus. Retains native window decorations and existing minimum geometry, keyboard/accessibility and permission semantics. No system-wide hotkey, compositor blur, automatic resizing or file preview is introduced.

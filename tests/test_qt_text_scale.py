@@ -68,7 +68,7 @@ class QtFontTextScaleTests(unittest.TestCase):
             self.assertAlmostEqual(window.property("textScale"), 4.0)
             query = window.findChild(QObject, "indexSearchField")
             self.assertIsNotNone(query)
-            self.assertEqual(query.property("font").pixelSize(), 68)
+            self.assertEqual(query.property("font").pixelSize(), 80)
             iface = QAccessible.queryAccessibleInterface(query)
             self.assertEqual(iface.text(QAccessible.Text.Name),
                              "Search GoreeCloud Index")
@@ -130,7 +130,7 @@ class QtFontTextScaleTests(unittest.TestCase):
         try:
             self.assertAlmostEqual(window.property("textScale"), 1.0)
             query = window.findChild(QObject, "indexSearchField")
-            self.assertEqual(query.property("font").pixelSize(), 17)
+            self.assertEqual(query.property("font").pixelSize(), 20)
             scroll = window.findChild(QObject, "indexBodyScroll")
             self.assertIsNotNone(scroll)
             self.assertGreater(scroll.property("height"), 0)
