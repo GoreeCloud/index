@@ -73,6 +73,8 @@ class IndexBridge(QObject):
         # Deliberately ephemeral, default-off, bounded exact desktop IDs.
         self._recent_enabled = False
         self._recent_ids: list[str] = []
+        self._frequent_enabled = False
+        self._launch_counts: dict[str, int] = {}
         self._scanDone.connect(self._finish_scan)
         self._scan_cancel = threading.Event()
         self._scan_thread: threading.Thread | None = None
@@ -133,13 +135,29 @@ class IndexBridge(QObject):
         if self._recent_enabled == enabled:
             return
         self._recent_enabled = enabled
+        self._frequent_enabled = False
         self._recent_ids.clear()
+        self._launch_counts.clear()
         self.recentChanged.emit()
         self.refresh(self._query, self._mode)
+
+    @Property(bool, notify=recentChanged)
+    def frequentEnabled(self):
+        return self._frequent_enabled
+
+    @Slot(bool)
+    def setFrequentEnabled(self, enabled: bool) -> None:
+        # Separate affirmative choice; no retrospective counts or implicit
+        # enabling of recents. Mode changes begin with an empty session list.
+        if not self._recent_enabled or self._frequent_enabled == enabled:
+            return
+        self._frequent_enabled = enabled
+        self.clearRecent()
 
     @Slot()
     def clearRecent(self) -> None:
         self._recent_ids.clear()
+        self._launch_counts.clear()
         self.recentChanged.emit()
         self.refresh(self._query, self._mode)
 
@@ -147,6 +165,13 @@ class IndexBridge(QObject):
         if not self._recent_enabled or not valid_app_id(app_id) or app_id not in self._icon_names:
             return
         self._recent_ids = ([app_id] + [old for old in self._recent_ids if old != app_id])[:12]
+        if self._frequent_enabled:
+            # Retain counts only for the same bounded recent-ID cohort.
+            # Saturate rather than retain an unbounded activity counter.
+            self._launch_counts = {
+                old: self._launch_counts.get(old, 0) for old in self._recent_ids
+            }
+            self._launch_counts[app_id] = min(255, self._launch_counts[app_id] + 1)
         # Do not reorder the currently selected result at activation time.
         # The next normal refresh/suggestions opening applies recency.
         self.recentChanged.emit()
@@ -275,9 +300,14 @@ class IndexBridge(QObject):
         self._query, self._mode = query, mode
         try:
             recent = tuple(self._recent_ids) if self._recent_enabled and not query.strip() else ()
+            if self._frequent_enabled:
+                # Python's stable sort keeps most recent first on equal counts.
+                recent = tuple(sorted(recent, key=lambda app_id: -self._launch_counts.get(app_id, 0)))
             self._results = [
                 dict(hit.as_dict(), iconData=self._app_icon(hit.value) if hit.kind == "app" else "",
-                     recent="yes" if hit.kind == "app" and hit.value in recent else "")
+                     recent="yes" if hit.kind == "app" and hit.value in recent else "",
+                     frequent="yes" if hit.kind == "app" and hit.value in recent
+                     and self._frequent_enabled and self._launch_counts.get(hit.value, 0) >= 2 else "")
                 for hit in collect_hits(
                     self._store, query, mode, applications=self._applications, recent_ids=recent
                 )

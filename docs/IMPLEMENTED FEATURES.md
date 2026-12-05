@@ -48,3 +48,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Opt-in selection-driven metadata preview in the adaptive Qt palette; existing titles/descriptions/paths and native app icons only, explicit activation separate from selection, no file content or new permission. Constrained-display and large-text fallback.
 
 - Opt-in session-only recent application suggestions: maximum 12 distinct exact desktop IDs from accepted Index launches, empty-query ordering only, clear/disable, default off on restart. No persisted history, timestamps, query/file capture, activity monitoring or network.
+
+- Separately opt-in frequency ordering for session suggestions: count accepted Index app requests only, max 12 retained IDs and 255 per ID, recency tie-break, empty-query-only ranking, clear on mode change/eviction/disable/exit. No persistent activity log or raw count projection.

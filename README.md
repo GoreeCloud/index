@@ -571,3 +571,7 @@ On eligible adaptive layouts at least 620 logical pixels wide with text scaling 
 ### Session-only recent applications
 
 Settings > Session suggestions lets you explicitly enable a memory-only list of up to 12 distinct registered application IDs, newest accepted Index launch request first. Default off on every start; clear or disable immediately discards the list. It changes only empty All/Applications suggestions at the next refresh, never nonempty lexical ranking or current selection at launch time. No timestamps, queries, files, clipboard, external activity monitoring, disk history, network or persistent preference. Fallback layouts retain direct controls and an accessible settings entry. A successful launch request is not proof an app opened or was used.
+
+### Optional frequency ordering
+
+After enabling session recents, separately choose Enable frequency order. Switching ordering modes clears the previous session list; counts are never inferred retrospectively. Frequency mode ranks the same at-most-12 retained IDs by accepted request count (saturating at 255), newest first on ties. Only empty suggestions change; repeated requests are grouped as Frequently requested. Counts are discarded on eviction, clear, disable, mode change or process exit. No persistent preference, raw counts in results, timestamps, file/query logging or external activity monitoring. Requests do not prove actual app usage.
