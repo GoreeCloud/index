@@ -22,3 +22,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Explicit selected-root reconciliation (core `scan_selected` and CLI repeatable `scan --root`): validate the complete batch against existing grants before scanning, maximum 16, preserve request order, recheck consent and identity per root, unchanged JSON/exit contract. No background monitoring.
 
 - Internal bounded dirty-root queue: fixed session scope, duplicate coalescing, quiet/max-delay windows, one in-flight lease, cooldown, overflow recovery hint and explicit scoped retry; synthetic integration reuses existing selected-root scanner. No native event adapter or automatic dispatch yet.
+
+- Internal native Linux inotify root-event adapter: explicit existing grant scope, descriptor-pinned admission, nonblocking bounded reads, root-only hints, overflow and fail-closed watch/identity/consent changes. Immediate children only; no automatic dispatch or recursive coverage.
