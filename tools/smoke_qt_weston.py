@@ -47,7 +47,7 @@ try:
 except OSError as exc:
     refuse(f"private Weston socket unavailable: {exc}")
 
-from PySide6.QtCore import QObject, QTimer, QPointF, QUrl, qVersion
+from PySide6.QtCore import QObject, QTimer, QPointF, QUrl, Qt, QMetaObject, qVersion
 from PySide6.QtGui import QAccessible, QGuiApplication, QWindow
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -87,7 +87,16 @@ with tempfile.TemporaryDirectory(prefix="gc-index-weston-fixture-", dir=str(data
         try:
             if window.visibility() != QWindow.Visibility.Windowed:
                 raise AssertionError("Qt window was not a normal window")
-            expected = (576, 324) if case == "compact" else (660, 486)
+            # Device pixel scale is not the application font preference.
+            # A 960x540 logical work area still admits the compact palette.
+            expected = (576, 324) if case == "compact" else (660, 128)
+            expected_adaptive = case == "hidpi4"
+            if bool(window.property("adaptivePalette")) != expected_adaptive:
+                raise AssertionError("Wrong logical-geometry palette policy")
+            if bool(window.flags() & Qt.FramelessWindowHint) != expected_adaptive:
+                raise AssertionError("Wrong native decoration policy")
+            if bool(window.property("compactIdle")) != expected_adaptive:
+                raise AssertionError("Wrong initial compact state")
             if (window.width(), window.height()) != expected:
                 raise AssertionError(
                     f"Wrong {case} logical startup: {window.width()}x{window.height()}, "
@@ -99,8 +108,23 @@ with tempfile.TemporaryDirectory(prefix="gc-index-weston-fixture-", dir=str(data
             iface = QAccessible.queryAccessibleInterface(query)
             if iface is None or iface.text(QAccessible.Text.Name) != "Search GoreeCloud Index":
                 raise AssertionError("Accessible native Qt search role/name missing")
+            if expected_adaptive:
+                if not QMetaObject.invokeMethod(window, "showSuggestions"):
+                    raise AssertionError("Could not explicitly open suggestions")
+                app.processEvents()
+                if len(bridge.results) != 3 or (window.width(), window.height()) != (660, 384):
+                    raise AssertionError(f"Wrong expanded suggestions geometry: {window.width()}x{window.height()}")
+                if window.property("compactIdle"):
+                    raise AssertionError("Suggestions remained collapsed")
+                if not QMetaObject.invokeMethod(window, "collapsePalette"):
+                    raise AssertionError("Could not collapse suggestions")
+                app.processEvents()
+                if window.height() != 128 or not window.property("compactIdle"):
+                    raise AssertionError("Palette did not return to compact size")
             query.setProperty("text", "2+3")
             app.processEvents()
+            if expected_adaptive and (window.property("compactIdle") or window.height() != 300):
+                raise AssertionError("Calculator did not expand to its bounded height")
             if not any(x["kind"] == "copy" and x["value"] == "5" for x in bridge.results):
                 raise AssertionError(f"Safe local calculator did not run: {bridge.results}")
             # Declared minimum layout must also fit on this real compositor.
@@ -129,4 +153,4 @@ with tempfile.TemporaryDirectory(prefix="gc-index-weston-fixture-", dir=str(data
         raise RuntimeError(checks["error"] or "Private Wayland Qt check timed out")
 
 print(f"HOSTED_PRIVATE_QT_WESTON_PASS case={case} logical={screen} "
-      "min=390x300, native QML, synthetic search")
+      "min=390x300, native QML, compact/expanded policy, synthetic search")

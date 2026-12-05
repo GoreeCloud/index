@@ -76,10 +76,10 @@ class QtQuickPreviewTests(unittest.TestCase):
             search.forceActiveFocus()
             window.requestActivate()
             settle()
-            with patch.object(bridge, "activate") as activate:
+            with patch("goreecloud_index.qtquick_app.launch_qt_application") as launch:
                 QTest.keyClick(window, Qt.Key_Return)
                 settle()
-                activate.assert_not_called()
+                launch.assert_not_called()
             self.assertFalse(window.property("compactIdle"))
             self.assertTrue(hits.property("visible"))
             QTest.keyClick(window, Qt.Key_Escape)
