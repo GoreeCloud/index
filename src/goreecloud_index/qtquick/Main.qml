@@ -19,7 +19,7 @@ ApplicationWindow {
     property bool suggestionsRequested: false
     readonly property bool dialogOpen: foldersDialog.visible || themeDialog.visible
         || consentDialog.visible || picker.visible || exclusionPicker.visible
-        || settingsDialog.visible
+        || settingsDialog.visible || scopeDialog.visible
     readonly property bool compactIdle: adaptivePalette && !suggestionsRequested
         && query.text.length === 0 && mode === "all" && !dialogOpen && !indexBackend.busy
     readonly property real resultRowHeight: Math.max(48, 26 * textScale + 16)
@@ -80,6 +80,11 @@ ApplicationWindow {
         {label: "All", value: "all"}, {label: "Applications", value: "apps"},
         {label: "Files", value: "files"}, {label: "Actions", value: "actions"}
     ]
+    function scopeLabel(value) {
+        for (let i = 0; i < modes.length; ++i)
+            if (modes[i].value === value) return modes[i].label
+        return "All"
+    }
     function showSuggestions() {
         suggestionsRequested = true; selected = 0
         query.forceActiveFocus()
@@ -108,6 +113,11 @@ ApplicationWindow {
         sequences: ["Ctrl+,"]
         enabled: win.consolidatedSettings && !win.dialogOpen
         onActivated: settingsDialog.open()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+F"]
+        enabled: win.contextualGroups && !win.dialogOpen
+        onActivated: scopeDialog.open()
     }
     Connections {
         target: indexBackend
@@ -242,7 +252,7 @@ ApplicationWindow {
             }
             Rectangle {
                 objectName: "indexScopeTrack"
-                visible: !win.compactIdle
+                visible: !win.compactIdle && !win.contextualGroups
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(32, 18 * win.textScale + 14)
                 radius: 16; color: "transparent"
@@ -286,6 +296,16 @@ ApplicationWindow {
                     font.pixelSize: Math.round(12 * win.textScale); font.bold: true; color: win.secondary
                 }
                 Item { Layout.fillWidth: true }
+                CloudButton {
+                    objectName: "indexScopeButton"
+                    visible: win.contextualGroups
+                    uiTokens: win
+                    text: win.scopeLabel(win.mode) + " ▾"
+                    Accessible.name: "Search scope: " + win.scopeLabel(win.mode)
+                    Accessible.description: "Choose a result category. Control Shift F."
+                    onClicked: scopeDialog.open()
+                    Layout.preferredWidth: Math.max(88, implicitWidth)
+                }
                 Text { text: indexBackend.results.length + " results"; color: win.secondary; font.pixelSize: Math.round((11) * win.textScale) }
             }
             ListView {
@@ -467,6 +487,76 @@ ApplicationWindow {
                     elide: Text.ElideRight
                 }
             }
+            }
+        }
+    }
+
+    // Scope choices use the same validated backend modes as the direct
+    // controls. Filter examples are inert guidance, not query mutations.
+    Dialog {
+        id: scopeDialog; objectName: "indexScopeDialog"
+        modal: true; focus: true; title: "Search scope"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(win.width - 24, 420)
+        height: Math.min(win.height - 24, Math.round(425 * win.textScale))
+        padding: 16; header: null
+        background: Rectangle { radius: 20; color: win.surface; border.color: win.outline }
+        onOpened: scopeChoices.itemAt(0).forceActiveFocus()
+        onClosed: if (!win.dialogOpen) query.forceActiveFocus()
+        footer: Item {
+            implicitHeight: closeScope.implicitHeight + 20
+            CloudButton {
+                id: closeScope; objectName: "indexScopeClose"
+                anchors.right: parent.right; anchors.rightMargin: 12
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+                uiTokens: win; text: "Close"
+                onClicked: scopeDialog.close()
+            }
+        }
+        contentItem: ScrollView {
+            id: scopeScroll; objectName: "indexScopeScroll"
+            clip: true
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ColumnLayout {
+                width: scopeScroll.availableWidth; spacing: 8
+                Text {
+                    Layout.fillWidth: true
+                    text: "Search scope"
+                    color: win.foreground; font.bold: true
+                    font.pixelSize: Math.round(18 * win.textScale)
+                    wrapMode: Text.WordWrap
+                }
+                Repeater {
+                    id: scopeChoices
+                    model: win.modes
+                    delegate: CloudButton {
+                        required property var modelData
+                        objectName: "indexScopeChoice" + modelData.value
+                        Layout.fillWidth: true; uiTokens: win
+                        text: modelData.label + (win.mode === modelData.value ? " ✓" : "")
+                        Accessible.name: modelData.label
+                        Accessible.description: win.mode === modelData.value ? "Current scope" : "Choose search scope"
+                        onClicked: {
+                            // Preserve query text and use the existing ranked model.
+                            win.switchMode(modelData.value)
+                            scopeDialog.close()
+                        }
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "File filter examples"
+                    font.bold: true; font.pixelSize: Math.round(12 * win.textScale)
+                    color: win.foreground; wrapMode: Text.WordWrap
+                }
+                Text {
+                    objectName: "indexFileFilterExamples"
+                    Layout.fillWidth: true
+                    text: "kind:pdf · ext:txt · name:report\nmin-size:1024 (bytes)\nmodified-from:2026-01-01 (UTC)\nCombine filters to narrow your authorized files."
+                    font.pixelSize: Math.round(11 * win.textScale)
+                    color: win.secondary; textFormat: Text.PlainText; wrapMode: Text.WordWrap
+                }
             }
         }
     }

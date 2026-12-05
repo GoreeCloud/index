@@ -42,3 +42,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Contextual result sections in the adaptive Qt palette: Calculator, Applications, Files and Actions; preserve original ranked hit order and activation indices, with no synthetic selectable headers or backend changes. Compact and large-text layouts retain per-result kind labels.
 
 - Adaptive palette Settings entry and window-local Ctrl+, menu shortcut, using existing rounded controls and explicit permission/appearance dialogs; small-display/large-text direct-control fallback retained. No grant or preference mutation simply by opening the menu.
+
+- Adaptive results-header scope picker and window-local Ctrl+Shift+F shortcut, preserving existing category modes, query, ranked backend and direct-control fallback. Inert examples document existing file filters; no new parser or permissions.
