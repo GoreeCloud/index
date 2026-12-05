@@ -43,6 +43,60 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_contextual_groups_preserve_rank_and_activation_indices(self):
+        from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtGui import QAccessible
+        from goreecloud_index.qtquick_app import IndexBridge
+
+        self.store.add_root(self.root)
+        scan_root(self.store, self.store.roots()[0])
+        with patch("goreecloud_index.qtquick_app._qt_screen_sizes",
+                   return_value=[(1920, 1080)]):
+            bridge = IndexBridge(self.store, applications=[
+                Application("first.desktop", "A Editor", "Fixture"),
+                Application("second.desktop", "B Editor", "Fixture"),
+            ])
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        window.setProperty("suggestionsRequested", True)
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(100, loop.quit)
+            loop.exec()
+        try:
+            settle()
+            self.assertTrue(window.property("contextualGroups"))
+            kinds = [hit["kind"] for hit in bridge.results]
+            self.assertEqual(kinds, ["app", "app", "file", "scan", "add"])
+            results = window.findChild(QObject, "indexResults")
+            content = results.property("contentItem")
+            rows = {r.objectName(): r for r in content.childItems()}
+            for i, expected in enumerate([True, False, True, True, False]):
+                row = rows["indexResultItem" + str(i)]
+                self.assertEqual(row.property("groupStart"), expected)
+                self.assertEqual(row.property("groupLabel"),
+                                 ["Applications", "Applications", "Files", "Actions", "Actions"][i])
+            second = rows["indexResultItem1"]
+            with patch("goreecloud_index.qtquick_app.launch_qt_application") as launch:
+                QAccessible.queryAccessibleInterface(second).actionInterface().doAction("Press")
+                launch.assert_called_once_with("second.desktop")
+            self.assertEqual(window.property("selected"), 1)
+            query = window.findChild(QObject, "indexSearchField")
+            query.setProperty("text", "2+3")
+            settle()
+            self.assertEqual(bridge.results[0]["kind"], "copy")
+            row = next(r for r in content.childItems() if r.objectName() == "indexResultItem0")
+            self.assertEqual(row.property("groupLabel"), "Calculator")
+            self.assertTrue(row.property("groupStart"))
+        finally:
+            window.close()
+            del engine
+
     def test_compact_frameless_palette_expands_and_safe_empty_enter(self):
         from PySide6.QtCore import QObject, QUrl, Qt, QEventLoop, QTimer, QMetaObject
         from PySide6.QtQml import QQmlApplicationEngine
@@ -241,13 +295,15 @@ class QtQuickPreviewTests(unittest.TestCase):
                     if row.objectName().startswith("indexResultItem")}
             first = rows["indexResultItem0"]
             second = rows["indexResultItem1"]
-            self.assertGreater(first.property("color").alpha(), 0)
-            self.assertEqual(second.property("color").alpha(), 0)
-            self.assertLess(first.height(), 64)
+            first_fill = first.findChild(QObject, "indexResultSelection0")
+            second_fill = second.findChild(QObject, "indexResultSelection1")
+            self.assertGreater(first_fill.property("color").alpha(), 0)
+            self.assertEqual(second_fill.property("color").alpha(), 0)
+            self.assertLess(first_fill.height(), 64)
             window.setProperty("selected", 1)
             self.app.processEvents()
-            self.assertEqual(first.property("color").alpha(), 0)
-            self.assertGreater(second.property("color").alpha(), 0)
+            self.assertEqual(first_fill.property("color").alpha(), 0)
+            self.assertGreater(second_fill.property("color").alpha(), 0)
             self.assertIsInstance(second, QQuickItem)
         finally:
             window.close()
