@@ -20,3 +20,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Write-efficient manual refresh: fully identical rows remain untouched, FTS updates only on changed/new/deleted rows, and memory-only seen-path reconciliation preserves existing complete/partial/canceled scan semantics. Opted-in content is still read; no background monitor or schema migration.
 
 - Explicit selected-root reconciliation (core `scan_selected` and CLI repeatable `scan --root`): validate the complete batch against existing grants before scanning, maximum 16, preserve request order, recheck consent and identity per root, unchanged JSON/exit contract. No background monitoring.
+
+- Internal bounded dirty-root queue: fixed session scope, duplicate coalescing, quiet/max-delay windows, one in-flight lease, cooldown, overflow recovery hint and explicit scoped retry; synthetic integration reuses existing selected-root scanner. No native event adapter or automatic dispatch yet.

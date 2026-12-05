@@ -1,5 +1,7 @@
 # GoreeCloud Index
 
+**Find what's yours. Keep it local.**
+
 **Linux UI framework compliance: migration required.** This functional GTK4/libadwaita preview does **not** yet satisfy the founder's mandatory [Qt Quick 6.12.0 / Flutter Linux Desktop / Slint-only standard](https://drive.google.com/file/d/1L-93POcFZE12F-vYxbSc9XquQ-KWOa6f/view), applicable to all existing apps without grandfathering. [Migration plan](docs/LINUX_UI_MIGRATION.md) · [machine-readable status](docs/linux-ui-framework-status.json). Existing privacy, search and windowing tests remain regression baselines, not proof of framework compliance.
 
 **Linux-first, local-first desktop search and action palette.**
@@ -515,3 +517,7 @@ Manual refresh still walks the approved directory and validates every accepted e
 ### Selected-root reconciliation
 
 `goreecloud-index scan --root /absolute/approved/root --json` refreshes only the named existing root. Repeat `--root` up to 16 times for an explicit batch, processed in request order. Paths are lexically normalized (not resolved through symlinks); every selector must match a stored grant before any root is scanned. Unknown, empty or duplicate selectors fail with exit 2, without broadening to all roots. A selected revoked, replaced or inaccessible root during execution is a partial scan (exit 1) and other selected roots may proceed. No grant is created, no consent is expanded, and the existing JSON report is unchanged. Omitting `--root` preserves the all-root manual refresh. This is a bounded root-level reconciliation primitive for future event routing, not a filesystem watcher or subtree-only traversal.
+
+### Dirty-root scheduling foundation (internal only)
+
+The in-memory `DirtyRootQueue` accepts exact root identifiers from a future local event adapter, within a fixed explicit session scope of 1–16 roots. It retains no event filenames or payloads. Default quiet period 0.5 s, maximum coalescing delay 2 s (when no active batch/cooldown blocks dispatch), and completion cooldown 1 s. Duplicate notifications coalesce, overflow marks only the session scope dirty, and events during an active lease remain pending. Explicit retries are restricted to that lease. It is single-owner-thread, not a watcher, service or public CLI. A caller must independently revalidate current grants and use the existing scanner; hints never authorize access. No unattended process, database change or additional dependency.
