@@ -551,3 +551,7 @@ The Qt preview places a large local search field at the top of a single continuo
 ### Compact floating palette preview
 
 On displays with at least 520×440 logical startup geometry and text scale at most 150%, Index starts in a rounded frameless compact palette. Typing or explicitly opening suggestions expands it; the empty Enter key reveals suggestions rather than launching an app. Escape or the collapse button returns to the compact state; the close control exits. Drag the search glyph to request a compositor-native window move. Settings dialogs and scans expand to the established work-area height. Constrained displays and larger font preferences retain the decorated expanded layout. No global keyboard hook, forced topmost window, fake compositor blur or new permission. Wayland positioning remains compositor controlled.
+
+### Contextual result groups
+
+On the adaptive palette at 520 logical pixels or wider, contiguous ranked hits share section headings for Calculator, Applications, Files and Actions. These labels are part of the presentation, not selectable results: the original backend order, index, authorization and activation remain unchanged. Repeated kind labels are removed only when contextual grouping is active; compact and large-text layouts retain the existing result labels. No result data is added or persisted.

@@ -22,6 +22,18 @@ ApplicationWindow {
     readonly property bool compactIdle: adaptivePalette && !suggestionsRequested
         && query.text.length === 0 && mode === "all" && !dialogOpen && !indexBackend.busy
     readonly property real resultRowHeight: Math.max(48, 26 * textScale + 16)
+    // Keep the existing ranked model and its activation indices intact.
+    // A section is a contiguous run of related hits, never an extra result.
+    readonly property bool contextualGroups: adaptivePalette && width >= 520
+    function resultGroup(kind) {
+        if (kind === "copy") return "Calculator"
+        if (kind === "app") return "Applications"
+        if (kind === "file") return "Files"
+        return "Actions"
+    }
+    function startsGroup(i, kind) {
+        return i === 0 || resultGroup(indexBackend.results[i - 1].kind) !== resultGroup(kind)
+    }
     height: !adaptivePalette || dialogOpen || indexBackend.busy ? indexBackend.startupHeight
         : compactIdle ? Math.max(128, Math.round(118 * textScale))
         : Math.min(indexBackend.startupHeight,
@@ -281,14 +293,41 @@ ApplicationWindow {
                 delegate: Rectangle {
                     required property var modelData
                     required property int index
+                    id: resultEntry
                     objectName: "indexResultItem" + index
-                    width: hits.width; height: win.resultRowHeight
-                    radius: 12
-                    color: win.selected === index ? win.accentSurface : "transparent"
-                    border.width: 0
-                    border.color: win.accent
+                    readonly property string groupLabel: win.resultGroup(modelData.kind)
+                    readonly property bool groupStart: win.contextualGroups
+                        && index >= 0 && index < indexBackend.results.length
+                        && win.startsGroup(index, modelData.kind)
+                    readonly property real groupHeight: groupStart
+                        ? Math.round(18 * win.textScale + 10) : 0
+                    width: hits.width; height: win.resultRowHeight + groupHeight
+                    color: "transparent"
+                    Text {
+                        objectName: "indexResultGroup" + index
+                        visible: resultEntry.groupStart
+                        x: 12; y: 3
+                        width: Math.max(0, parent.width - 24)
+                        height: resultEntry.groupHeight - 6
+                        verticalAlignment: Text.AlignVCenter
+                        text: resultEntry.groupLabel
+                        color: win.secondary
+                        font.pixelSize: Math.round(12 * win.textScale)
+                        font.bold: true
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        Accessible.ignored: true
+                    }
+                    Rectangle {
+                        objectName: "indexResultSelection" + index
+                        x: 0; y: resultEntry.groupHeight
+                        width: parent.width; height: win.resultRowHeight
+                        radius: 12
+                        color: win.selected === index ? win.accentSurface : "transparent"
+                    }
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: modelData.kind + ": " + modelData.title + ". " + modelData.subtitle
+                    Accessible.name: (resultEntry.groupStart ? resultEntry.groupLabel + ". " : "")
+                        + modelData.kind + ": " + modelData.title + ". " + modelData.subtitle
                     Accessible.selectable: true
                     Accessible.selected: win.selected === index
                     Accessible.description: "Activate the selected local result"
@@ -297,7 +336,8 @@ ApplicationWindow {
                         indexBackend.activate(index)
                     }
                     RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                        anchors.topMargin: resultEntry.groupHeight; spacing: 10
                         Item {
                             objectName: "indexIconLane" + index
                             Layout.minimumWidth: 28
@@ -334,13 +374,18 @@ ApplicationWindow {
                             }
                         }
                         Text {
+                            visible: !win.contextualGroups
                             text: modelData.kind === "app" ? "Application" : modelData.kind === "file" ? "File" : "Action"
                             font.pixelSize: Math.round((10) * win.textScale); font.bold: false
                             textFormat: Text.PlainText
                             color: win.selected === index ? win.onAccentSurface : win.secondary
                         }
                     }
-                    MouseArea { anchors.fill: parent; onClicked: { win.selected = index; indexBackend.activate(index) } }
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.topMargin: resultEntry.groupHeight
+                        onClicked: { win.selected = index; indexBackend.activate(index) }
+                    }
                 }
             }
             Text {

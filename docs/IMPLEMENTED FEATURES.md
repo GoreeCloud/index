@@ -38,3 +38,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Spotlight-inspired Qt search-first palette: enlarged search, quiet inline scopes, continuous result list, low-emphasis footer settings, contextual Enter hint and clear search. Existing permissions, local theme, keyboard navigation and native window remain intact.
 
 - Compact frameless Spotlight-style palette on eligible display/font settings; explicit suggestions, query-driven bounded expansion, compact Escape, close and compositor-native move request. Decorated expanded fallback for small displays and large text; no permission or indexing changes.
+
+- Contextual result sections in the adaptive Qt palette: Calculator, Applications, Files and Actions; preserve original ranked hit order and activation indices, with no synthetic selectable headers or backend changes. Compact and large-text layouts retain per-result kind labels.
