@@ -343,33 +343,82 @@ ApplicationWindow {
         id: foldersDialog; objectName: "indexFoldersDialog"
         modal: true; title: "Folder permissions"
         anchors.centerIn: Overlay.overlay
-        width: Math.min(win.width - 24, 610); height: Math.min(win.height - 24, 410)
-        standardButtons: Dialog.Close
+        width: Math.min(win.width - 24, 610)
+        height: Math.min(win.height - 24, indexBackend.roots.length ? 510 : 340)
+        padding: 16
+        header: null
         background: Rectangle { radius: 20; color: win.surface; border.color: win.outline }
-        contentItem: ColumnLayout {
-            spacing: 8
-            Text { Layout.fillWidth: true; text: "Metadata only by default. Text access requires consent."; color: win.secondary; wrapMode: Text.WordWrap }
-            ListView {
-                Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 7
-                model: indexBackend.roots; ScrollBar.vertical: ScrollBar {}
+        footer: Item {
+            implicitHeight: closeFolders.implicitHeight + 20
+            CloudButton {
+                id: closeFolders
+                objectName: "indexFoldersClose"
+                anchors.right: parent.right; anchors.rightMargin: 12
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+                uiTokens: win; text: "Close"
+                onClicked: foldersDialog.close()
+            }
+        }
+        contentItem: ScrollView {
+            id: foldersScroll; objectName: "indexFoldersScroll"
+            clip: true
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ColumnLayout {
+                width: foldersScroll.availableWidth; spacing: 12
+                Text {
+                    Layout.fillWidth: true; text: "Folder permissions"
+                    color: win.foreground; font.bold: true
+                    font.pixelSize: Math.round(18 * win.textScale)
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Metadata only by default. Text access requires consent."
+                    color: win.secondary; wrapMode: Text.WordWrap
+                    font.pixelSize: Math.round(12 * win.textScale)
+                }
+                Text {
+                    objectName: "indexFolderEmpty"
+                    Layout.fillWidth: true
+                    visible: indexBackend.roots.length === 0
+                    text: "No folders connected"
+                    color: win.foreground; font.bold: true
+                    font.pixelSize: Math.round(15 * win.textScale)
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: indexBackend.roots.length === 0
+                    text: "Choose a folder to search its local files. Nothing is indexed until you grant access."
+                    color: win.secondary; wrapMode: Text.WordWrap
+                    font.pixelSize: Math.round(12 * win.textScale)
+                }
+                Repeater {
+                model: indexBackend.roots
                 delegate: Rectangle {
                     id: rootEntry
                     required property var modelData
                     readonly property string rootPath: modelData.path
-                    width: ListView.view.width
-                    height: 120 + modelData.exclusions.length * 38
-                    radius: 12; color: win.tonal
+                    Layout.fillWidth: true
+                    implicitHeight: rootContent.implicitHeight + 20
+                    radius: 12; color: "transparent"
+                    border.color: win.outline
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 8; spacing: 3
+                        id: rootContent
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.top: parent.top; anchors.margins: 10; spacing: 6
                         Text { Layout.fillWidth: true; text: modelData.path; color: win.foreground; elide: Text.ElideMiddle; textFormat: Text.PlainText; font.pixelSize: Math.round((11) * win.textScale) }
-                        RowLayout {
+                        ColumnLayout {
+                            Layout.fillWidth: true
                             Text {
+                                Layout.fillWidth: true; wrapMode: Text.WordWrap
                                 text: !modelData.current ? "REAUTHORIZE"
                                     : modelData.content ? "Text enabled" : "Metadata only"
                                 color: win.secondary; font.pixelSize: Math.round((11) * win.textScale)
                             }
-                            Item { Layout.fillWidth: true }
                             CloudButton {
+                                Layout.fillWidth: true
                                 uiTokens: win
                                 text: !modelData.current ? "Reauthorize" : modelData.content ? "Disable text" : "Enable text"
                                 enabled: !indexBackend.busy
@@ -381,12 +430,15 @@ ApplicationWindow {
                             }
                             CloudButton {
                                 uiTokens: win
+                                Layout.fillWidth: true
                                 text: "Remove"; enabled: !indexBackend.busy
                                 onClicked: { consentDialog.path = modelData.path; consentDialog.action = "remove"; consentDialog.open() }
                             }
                         }
-                        RowLayout {
+                        ColumnLayout {
+                            Layout.fillWidth: true
                             CloudButton {
+                                Layout.fillWidth: true
                                 uiTokens: win
                                 text: "Exclude subfolder…"
                                 enabled: !indexBackend.busy && modelData.current
@@ -396,8 +448,8 @@ ApplicationWindow {
                                     exclusionPicker.open()
                                 }
                             }
-                            Item { Layout.fillWidth: true }
                             Text {
+                                Layout.fillWidth: true; wrapMode: Text.WordWrap
                                 text: modelData.exclusions.length + " exclusions"
                                 color: win.secondary; font.pixelSize: Math.round((10) * win.textScale)
                                 textFormat: Text.PlainText
@@ -405,7 +457,7 @@ ApplicationWindow {
                         }
                         Repeater {
                             model: modelData.exclusions
-                            delegate: RowLayout {
+                            delegate: ColumnLayout {
                                 required property string modelData
                                 Layout.fillWidth: true
                                 Text {
@@ -415,6 +467,7 @@ ApplicationWindow {
                                     font.pixelSize: Math.round((10) * win.textScale)
                                 }
                                 CloudButton {
+                                    Layout.fillWidth: true
                                     uiTokens: win
                                     text: "Allow"
                                     enabled: !indexBackend.busy
@@ -426,9 +479,17 @@ ApplicationWindow {
                     }
                 }
             }
-            RowLayout {
-                CloudButton { uiTokens: win; text: "Add folder…"; enabled: !indexBackend.busy; onClicked: picker.open() }
-                CloudButton { uiTokens: win; text: "Rescan"; enabled: !indexBackend.busy; onClicked: indexBackend.rescan() }
+                CloudButton {
+                    objectName: "indexAddFolderButton"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: "Add folder…"; enabled: !indexBackend.busy; onClicked: picker.open()
+                }
+                CloudButton {
+                    objectName: "indexRescanButton"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: "Rescan"; enabled: !indexBackend.busy && indexBackend.roots.length > 0
+                    onClicked: indexBackend.rescan()
+                }
             }
         }
     }
@@ -441,7 +502,25 @@ ApplicationWindow {
         // Long local paths must never push the consent/deny controls
         // outside a compact work area. The explanation scrolls instead.
         height: Math.min(win.height - 30, 330)
-        standardButtons: Dialog.Ok | Dialog.Cancel
+        padding: 16
+        header: null
+        background: Rectangle { radius: 20; color: win.surface; border.color: win.outline }
+        footer: Item {
+            implicitHeight: Math.max(confirmPermission.implicitHeight, cancelPermission.implicitHeight) + 20
+            RowLayout {
+                anchors.fill: parent; anchors.margins: 10; spacing: 8
+                CloudButton {
+                    id: cancelPermission; objectName: "indexConsentCancel"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: "Cancel"; onClicked: consentDialog.reject()
+                }
+                CloudButton {
+                    id: confirmPermission; objectName: "indexConsentConfirm"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: "Confirm"; onClicked: consentDialog.accept()
+                }
+            }
+        }
         contentItem: ScrollView {
             id: consentScroll; objectName: "indexConsentScroll"
             clip: true
@@ -449,13 +528,14 @@ ApplicationWindow {
             Text {
                 id: consentText; objectName: "indexConsentText"
                 width: consentScroll.availableWidth
+            font.pixelSize: Math.round(12 * win.textScale)
             text: consentDialog.action === "enable"
-                ? "Index bounded local text? Private content could appear in local results. No upload.\n\n" + consentDialog.path
+                ? "Confirm folder permission\n\nIndex bounded local text? Private content could appear in local results. No upload.\n\n" + consentDialog.path
                 : consentDialog.action === "disable"
-                ? "Remove indexed text now? Keep metadata and original files.\n\n" + consentDialog.path
+                ? "Confirm folder permission\n\nRemove indexed text now? Keep metadata and original files.\n\n" + consentDialog.path
                 : consentDialog.action === "reauthorize"
-                ? "Rebind the current directory and clear old indexed data? Text access resets to off.\n\n" + consentDialog.path
-                : "Remove indexing permission and cached rows? Original files remain.\n\n" + consentDialog.path
+                ? "Confirm folder permission\n\nRebind the current directory and clear old indexed data? Text access resets to off.\n\n" + consentDialog.path
+                : "Confirm folder permission\n\nRemove indexing permission and cached rows? Original files remain.\n\n" + consentDialog.path
                 color: win.foreground
                 wrapMode: Text.WrapAnywhere
                 textFormat: Text.PlainText
@@ -474,9 +554,22 @@ ApplicationWindow {
         id: themeDialog; objectName: "indexThemeDialog"
         modal: true; title: "Local appearance"
         anchors.centerIn: Overlay.overlay
-        width: Math.min(win.width - 40, 320)
-        height: Math.min(win.height - 24, 350)
-        standardButtons: Dialog.Close
+        width: Math.min(win.width - 24, 420)
+        height: Math.min(win.height - 24, 410)
+        padding: 16
+        header: null
+        background: Rectangle { radius: 20; color: win.surface; border.color: win.outline }
+        footer: Item {
+            implicitHeight: closeTheme.implicitHeight + 20
+            CloudButton {
+                id: closeTheme
+                objectName: "indexThemeClose"
+                anchors.right: parent.right; anchors.rightMargin: 12
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+                uiTokens: win; text: "Close"
+                onClicked: themeDialog.close()
+            }
+        }
         // At 4x text size the appearance actions are taller than the
         // window. Scroll their content; never hide Reset below a dialog.
         contentItem: ScrollView {
@@ -487,17 +580,28 @@ ApplicationWindow {
                 width: themeScroll.availableWidth; spacing: 8
                 Text {
                     Layout.fillWidth: true
+                    text: "Local appearance"
+                    color: win.foreground; font.bold: true
+                    font.pixelSize: Math.round(18 * win.textScale)
+                    wrapMode: Text.WordWrap
+                }
+                Text {
+                    Layout.fillWidth: true
                     text: "Your choice stays on this device."
                     color: win.secondary; wrapMode: Text.WordWrap
                     font.pixelSize: Math.round(12 * win.textScale)
                 }
                 Repeater {
                     model: ["light", "dark", "auto"]
-                    delegate: Button {
+                    delegate: CloudButton {
                         required property string modelData
+                        objectName: "indexAppearanceMode" + modelData
                         Layout.fillWidth: true
+                        uiTokens: win
                         text: modelData.charAt(0).toUpperCase() + modelData.slice(1)
                             + (indexBackend.appearance === modelData ? " ✓" : "")
+                        Accessible.name: "Appearance: " + modelData
+                        Accessible.description: indexBackend.appearance === modelData ? "Current choice" : "Choose this appearance"
                         onClicked: indexBackend.setAppearance(modelData)
                     }
                 }
@@ -507,8 +611,9 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap; textFormat: Text.PlainText
                     color: win.secondary; font.pixelSize: Math.round(11 * win.textScale)
                 }
-                Button {
+                CloudButton {
                     objectName: "indexResetAppearanceButton"
+                    uiTokens: win
                     Layout.fillWidth: true
                     text: "Reset to Light"
                     Accessible.name: "Reset appearance to default Light"

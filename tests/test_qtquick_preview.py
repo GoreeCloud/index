@@ -43,6 +43,69 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_dialogs_use_rounded_controls_and_clear_empty_state(self):
+        from PySide6.QtCore import QObject, QMetaObject, QUrl, QEventLoop, QTimer
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtGui import QAccessible
+
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", self.bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        window.setWidth(660)
+        window.setHeight(680)
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(100, loop.quit)
+            loop.exec()
+        try:
+            self.bridge.setAppearance("dark")
+            theme = window.findChild(QObject, "indexThemeDialog")
+            self.assertTrue(QMetaObject.invokeMethod(theme, "open"))
+            settle()
+            reset = window.findChild(QObject, "indexResetAppearanceButton")
+            scroll = window.findChild(QObject, "indexThemeScroll")
+            self.assertLessEqual(scroll.property("contentHeight"),
+                                 scroll.property("height") + 1)
+            self.assertEqual(reset.property("background").property("radius"), 11)
+            self.assertEqual(theme.property("background").property("radius"), 20)
+            close = window.findChild(QObject, "indexThemeClose")
+            self.assertTrue(close.property("visible"))
+            QAccessible.queryAccessibleInterface(reset).actionInterface().doAction("Press")
+            self.assertEqual(self.bridge.appearance, "light")
+            QAccessible.queryAccessibleInterface(close).actionInterface().doAction("Press")
+            settle()
+            self.assertFalse(theme.property("visible"))
+            folders = window.findChild(QObject, "indexFoldersDialog")
+            self.assertTrue(QMetaObject.invokeMethod(folders, "open"))
+            settle()
+            self.assertTrue(window.findChild(QObject, "indexFolderEmpty").property("visible"))
+            rescan = window.findChild(QObject, "indexRescanButton")
+            self.assertFalse(rescan.property("enabled"))
+            self.store.add_root(self.root)
+            self.bridge._reload_roots()
+            settle()
+            self.assertFalse(window.findChild(QObject, "indexFolderEmpty").property("visible"))
+            self.assertTrue(rescan.property("enabled"))
+            self.assertEqual(folders.property("background").property("radius"), 20)
+            self.assertTrue(QMetaObject.invokeMethod(folders, "close"))
+            settle()
+            consent = window.findChild(QObject, "indexConsentDialog")
+            consent.setProperty("path", str(self.root))
+            consent.setProperty("action", "enable")
+            self.assertTrue(QMetaObject.invokeMethod(consent, "open"))
+            settle()
+            cancel = window.findChild(QObject, "indexConsentCancel")
+            QAccessible.queryAccessibleInterface(cancel).actionInterface().doAction("Press")
+            settle()
+            self.assertFalse(consent.property("visible"))
+            self.assertFalse(self.store.roots()[0].include_content)
+        finally:
+            window.close()
+            del engine
+
     def test_qml_flat_results_and_signature_tagline(self):
         from PySide6.QtCore import QObject, QUrl
         from PySide6.QtQml import QQmlApplicationEngine
