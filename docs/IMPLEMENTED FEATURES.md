@@ -30,3 +30,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Qt palette refinement: signature tagline, unified scope selector, transparent nonselected result rows and semantic type labels; existing selected-state color, keyboard controls and consent paths retained. No claim of full visual/accessibility acceptance.
 
 - Qt native themed application icons: validated Gio.ThemedIcon names, bounded Qt-generated in-memory PNG data, text-only fallback, capped session cache; no arbitrary icon path, remote URL, new dependency or persisted icon data.
+
+- Fixed leading icon lane across all result types; exact desktop-ID theme fallback only when named icon metadata is absent. File-backed icon paths remain excluded; no generic or guessed application glyphs.

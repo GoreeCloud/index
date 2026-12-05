@@ -97,6 +97,7 @@ class QtQuickPreviewTests(unittest.TestCase):
         pixmap = QPixmap(48, 48)
         pixmap.fill(QColor("#31786A"))
         self.assertTrue(pixmap.save(str(icons / "fixture-editor.png"), "PNG"))
+        self.assertTrue(pixmap.save(str(icons / "com.goreecloud.fixture.png"), "PNG"))
         previous_name, previous_paths = QIcon.themeName(), QIcon.themeSearchPaths()
         QIcon.setThemeSearchPaths([str(root)])
         QIcon.setThemeName("synthetic")
@@ -107,11 +108,16 @@ class QtQuickPreviewTests(unittest.TestCase):
                 Application("valid.desktop", "A Editor", "", ("fixture-editor",)),
                 Application("invalid.desktop", "B Invalid", "", ("/tmp/secret.png",)),
                 Application("missing.desktop", "C Missing", "", ("fixture-missing-icon",)),
+                Application("com.goreecloud.fixture.desktop", "D Registered", "", None),
+                Application("unknown.desktop", "E Unregistered", "", None),
             ])
             bridge.refresh("", "apps")
             self.assertTrue(bridge.results[0]["iconData"].startswith("data:image/png;base64,"))
             self.assertEqual(bridge.results[1]["iconData"], "")
             self.assertEqual(bridge.results[2]["iconData"], "")
+            self.assertTrue(bridge.results[3]["iconData"].startswith("data:image/png;base64,"))
+            self.assertEqual(bridge.results[4]["iconData"], "")
+            self.assertEqual(bridge._app_icon("fixture-editor.desktop"), "")
             engine = QQmlApplicationEngine()
             engine.rootContext().setContextProperty("indexBackend", bridge)
             engine.load(QUrl.fromLocalFile(str(
@@ -138,6 +144,16 @@ class QtQuickPreviewTests(unittest.TestCase):
             self.assertTrue(icon.property("visible"))
             missing = rows["indexResultItem1"].findChild(QObject, "indexResultIcon1")
             self.assertFalse(missing.property("visible"))
+            # Every row keeps the same icon lane, even before image readiness
+            # and when an icon is rejected or unavailable.
+            offsets = []
+            for i in range(5):
+                row = rows["indexResultItem" + str(i)]
+                lane = row.findChild(QObject, "indexIconLane" + str(i))
+                title = row.findChild(QObject, "indexResultTitle" + str(i))
+                self.assertEqual(lane.width(), 28)
+                offsets.append(title.mapToItem(row, 0, 0).x())
+            self.assertTrue(all(x == offsets[0] for x in offsets), offsets)
             self.assertLessEqual(len(bridge._icon_cache), 128)
         finally:
             if window is not None:

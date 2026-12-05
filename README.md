@@ -537,3 +537,5 @@ The installed Qt preview presents the canonical tagline, a single segmented scop
 ### Native application icons
 
 Qt application results use bounded named Gio theme identifiers, resolved by the native Qt icon theme to small in-memory PNGs. File-backed icons and arbitrary paths/URLs are ignored; missing icons remain text-only. No icon cache is persisted, no remote fetch is performed, and application activation still uses the existing exact desktop ID. The session cache is capped at 128 entries; native theme asset parsing remains part of the local Qt trust boundary.
+
+The result list reserves a fixed leading icon lane even when a themed image is missing or loading. For applications without named icon metadata, Index may resolve a separately installed theme icon whose name exactly equals the validated desktop-ID stem. It never reads the desktop entry's file-backed icon path, guesses an icon from a display name, or fetches a remote asset.
