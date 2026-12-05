@@ -38,7 +38,7 @@ class DebianPackageTests(unittest.TestCase):
             second = inspect(rev2)
             self.assertEqual(first["file_count"], len(expected_payload()))
             # Explicitly shipped opt-in Qt Quick service and QML resources.
-            self.assertEqual(first["file_count"], 24)
+            self.assertEqual(first["file_count"], 25)
             self.assertEqual(first["files"], second["files"])
             self.assertEqual(first["version"], "0.1.0-1")
             self.assertEqual(second["version"], "0.1.0-2")

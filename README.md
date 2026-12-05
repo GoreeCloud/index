@@ -12,6 +12,16 @@ No GoreeCloud account, telemetry, server, or external search provider is require
 
 ## Opt-in Qt Quick 6.12.0 migration preview
 
+Before starting the preview, run `goreecloud-index qt-doctor --json` in the
+intended Python environment. It checks importable Qt bindings, exact native
+Qt 6.12.0 and both bundled QML files without constructing a GUI, opening the
+Index database, enumerating apps, or accessing the desktop portal. Exit 0
+means only that this narrow preflight passed; exit 1 means a missing or
+incompatible prerequisite. It is not a display, package, security, license
+or release acceptance test. Missing QML also blocks GUI startup before
+Index data initialization. The default GTK interface is unchanged.
+
+
 A **separate, non-default** Qt Quick/QML window now exercises local search,
 installed-app discovery/launch, offline calculations, clipboard copying,
 metadata-only folder grants, explicit text opt-in/revocation, explicit

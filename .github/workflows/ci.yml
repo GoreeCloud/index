@@ -161,6 +161,7 @@ jobs:
           # This verifies observed wheel/runtime provenance only; legal
           # redistribution obligations remain a separate blocked release gate.
           python tools/verify_qt_runtime_metadata.py
+          PYTHONPATH=src python -m goreecloud_index qt-doctor --json
       - name: Run isolated QML window and privacy-contract tests
         env:
           QT_QPA_PLATFORM: offscreen
@@ -218,6 +219,7 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: \
             -r tools/qtquick-linux-x86_64.requirements.txt
           python tools/verify_qt_runtime_metadata.py
+          PYTHONPATH=src python -m goreecloud_index qt-doctor --json
       - name: Build both deterministic unsigned candidates
         run: |
           set -euo pipefail
