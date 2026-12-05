@@ -6,6 +6,7 @@ import os
 import re
 import shlex
 from dataclasses import dataclass
+from datetime import date
 
 from .config import MAX_QUERY_CHARS, MAX_RESULTS
 from .storage import IndexStore
@@ -27,7 +28,22 @@ def _escape_like(value: str) -> str:
 
 MAX_FILE_SIZE = (1 << 63) - 1
 SIZE_FILTERS = {"min-size", "max-size"}
-FILE_FILTERS = {"kind", "ext", "path", "name"} | SIZE_FILTERS
+DATE_FILTERS = {"modified-from", "modified-before"}
+FILE_FILTERS = {"kind", "ext", "path", "name"} | SIZE_FILTERS | DATE_FILTERS
+
+
+def _parse_date(value: str) -> int:
+    """UTC midnight as integer nanoseconds, without local timezone/float conversion."""
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Modification date must use YYYY-MM-DD (UTC)")
+    try:
+        day = date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError("Invalid modification date (UTC)") from exc
+    ns = (day - date(1970, 1, 1)).days * 86_400_000_000_000
+    if not -(1 << 63) <= ns <= (1 << 63) - 1:
+        raise ValueError("Modification date exceeds the supported timestamp range")
+    return ns
 
 
 def _parse_size(value: str) -> int:
@@ -65,6 +81,8 @@ def parse_query(query: str) -> tuple[list[str], dict[str, str]]:
                     raise ValueError(f"Repeated {key} search filter")
                 if key in SIZE_FILTERS:
                     _parse_size(value)
+                if key in DATE_FILTERS:
+                    _parse_date(value)
                 filters[key] = value
                 continue
         terms.append(part)
@@ -74,6 +92,9 @@ def parse_query(query: str) -> tuple[list[str], dict[str, str]]:
         if ("min-size" in filters and "max-size" in filters
                 and _parse_size(filters["min-size"]) > _parse_size(filters["max-size"])):
             raise ValueError("Minimum file size exceeds maximum file size")
+    if (DATE_FILTERS.issubset(filters)
+            and _parse_date(filters["modified-from"]) >= _parse_date(filters["modified-before"])):
+        raise ValueError("Modification start date must precede the exclusive end date")
     return terms, filters
 
 
@@ -141,6 +162,13 @@ def search_files(store: IndexStore, query: str = "", limit: int = 40) -> list[Fi
         if "max-size" in filters:
             clauses.append("i.size <= ?")
             params.append(_parse_size(filters["max-size"]))
+
+    if "modified-from" in filters:
+        clauses.append("i.mtime_ns >= ?")
+        params.append(_parse_date(filters["modified-from"]))
+    if "modified-before" in filters:
+        clauses.append("i.mtime_ns < ?")
+        params.append(_parse_date(filters["modified-before"]))
 
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     sql = ("SELECT i.path, i.name, i.mime, i.size, i.mtime_ns, "
