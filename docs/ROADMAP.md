@@ -19,3 +19,5 @@ Write-efficient manual rescans are the first incremental-write foundation; event
 Selected-root reconciliation is available as a bounded core/CLI primitive for a future dirty-root scheduler. Event source, coalescing, overflow fallback, background scheduling and true subtree-level incremental traversal remain open.
 
 Internal dirty-root scheduling/coalescing and scoped overflow hints implemented; native event adapter, session authorization lifecycle, actual dispatch, periodic missed-event recovery and battery-aware background operation remain open.
+
+Native nonrecursive root-event adapter is available for explicit caller-owned sessions. Next: lifecycle and permission-aware dispatch, recursive coverage with bounded watch counts, periodic missed-event recovery, and battery-aware background scheduling.

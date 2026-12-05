@@ -22,3 +22,5 @@ Status: v0.1.0 development preview; no signed Stable installer or release is rep
 - Added bounded explicit root-scoped reconciliation with CLI `scan --root` and strict selection validation. Updated search help to include existing UTC date filters.
 
 - Added internal bounded dirty-root scheduling and overflow reconciliation foundation, virtual-clock and consent integration fixtures; established Index signature tagline in README and CLI help.
+
+- Added native Linux root-directory inotify adapter, bounded event decoding and synthetic real-kernel integration fixtures; no unattended monitoring.
