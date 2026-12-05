@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -38,7 +39,7 @@ class DebianPackageTests(unittest.TestCase):
             second = inspect(rev2)
             self.assertEqual(first["file_count"], len(expected_payload()))
             # Explicitly shipped opt-in Qt Quick service and QML resources.
-            self.assertEqual(first["file_count"], 25)
+            self.assertEqual(first["file_count"], 28)
             self.assertEqual(first["files"], second["files"])
             self.assertEqual(first["version"], "0.1.0-1")
             self.assertEqual(second["version"], "0.1.0-2")
@@ -118,15 +119,21 @@ class DebianPackageTests(unittest.TestCase):
             extracted = root / "extracted"
             subprocess.run(["dpkg-deb", "-x", str(first), str(extracted)], check=True)
             package_module = extracted / "usr/lib/python3/dist-packages/goreecloud_index"
-            for name in (
-                "palette.py", "qtquick_app.py", "qt_portal.py",
-                "qt_gio.py", "gio_apps_helper.py",
-            ):
-                source = Path(__file__).resolve().parents[1] / "src/goreecloud_index" / name
-                self.assertEqual((package_module / name).read_bytes(), source.read_bytes())
-            for name in ("Main.qml", "CloudButton.qml"):
-                source = Path(__file__).resolve().parents[1] / "src/goreecloud_index/qtquick" / name
-                self.assertEqual((package_module / "qtquick" / name).read_bytes(), source.read_bytes())
+            # Independent inventory: the builder and static manifest share an
+            # allowlist, so comparing only those two misses newly added modules.
+            source_root = Path(__file__).resolve().parents[1] / "src/goreecloud_index"
+            source_files = {
+                p.relative_to(source_root) for p in source_root.rglob("*")
+                if p.is_file() and "__pycache__" not in p.parts
+            }
+            package_files = {
+                p.relative_to(package_module) for p in package_module.rglob("*")
+                if p.is_file()
+            }
+            self.assertEqual(package_files, source_files)
+            for name in source_files:
+                self.assertEqual((package_module / name).read_bytes(),
+                                 (source_root / name).read_bytes())
             env = dict(os.environ)
             env["PYTHONPATH"] = str(extracted / "usr/lib/python3/dist-packages")
             output = subprocess.check_output(
@@ -134,6 +141,29 @@ class DebianPackageTests(unittest.TestCase):
                 env=env, text=True,
             )
             self.assertEqual(output.strip(), "9")
+            # Exercise the actual extracted watch CLI, not --help (which
+            # does not import the implementation). Isolated synthetic data.
+            if sys.platform == "linux":
+                env["XDG_DATA_HOME"] = str(root / "data")
+                env["XDG_CONFIG_HOME"] = str(root / "config")
+                env["XDG_CACHE_HOME"] = str(root / "cache")
+                fixture = root / "fixture"
+                fixture.mkdir()
+                (fixture / "sample.txt").write_text("synthetic", encoding="utf-8")
+                subprocess.run(
+                    [sys.executable, "-m", "goreecloud_index", "add", str(fixture)],
+                    env=env, check=True, capture_output=True, text=True, timeout=10,
+                    cwd=root,
+                )
+                watched = subprocess.check_output(
+                    [sys.executable, "-m", "goreecloud_index", "watch", "--root",
+                     str(fixture), "--seconds", "3", "--json"],
+                    env=env, text=True, timeout=15, cwd=root,
+                )
+                report = json.loads(watched)
+                self.assertEqual(report["status"], "elapsed")
+                self.assertGreaterEqual(report["completed_root_scans"], 1)
+                self.assertTrue((fixture / "sample.txt").is_file())
             self.assertEqual(
                 (extracted / "usr/bin/goreecloud-index").stat().st_mode & 0o777,
                 0o755,
