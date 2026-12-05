@@ -1,4 +1,5 @@
 """Linux native event fixtures use only generated disposable directories."""
+import errno
 import os
 import select
 import struct
@@ -112,16 +113,34 @@ class NativeEventTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 events.RootEventAdapter(self.store, (str(self.a), str(self.base / "unknown")))
             open_dir.assert_not_called()
-        before = len(os.listdir("/proc/self/fd"))
+        # Check adapter-owned descriptors rather than the process-wide count:
+        # unrelated SQLite connections can be collected during this fixture.
+        owned = []
         real = events.open_root_directory
+        checked = events._checked
+
+        def capture_init(result):
+            value = checked(result)
+            if not owned:
+                owned.append(value)  # the first checked result is inotify FD
+            return value
+
         def fail_second(path):
             if path == str(self.b):
                 raise OSError("synthetic admission failure")
-            return real(path)
-        with patch.object(events, "open_root_directory", side_effect=fail_second):
+            fd = real(path)
+            owned.append(fd)
+            return fd
+
+        with patch.object(events, "_checked", side_effect=capture_init), \
+                patch.object(events, "open_root_directory", side_effect=fail_second):
             with self.assertRaises(OSError):
                 events.RootEventAdapter(self.store, (str(self.a), str(self.b)))
-        self.assertEqual(len(os.listdir("/proc/self/fd")), before)
+        self.assertEqual(len(owned), 2)
+        for fd in owned:
+            with self.assertRaises(OSError) as error:
+                os.fstat(fd)
+            self.assertEqual(error.exception.errno, errno.EBADF)
 
     def test_nonrecursive_scope_and_self_move(self):
         nested = self.a / "nested"

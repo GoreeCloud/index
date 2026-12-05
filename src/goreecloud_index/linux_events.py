@@ -96,6 +96,14 @@ def _checked(result: int) -> int:
     return result
 
 
+def _read_grants(conn) -> dict[str, Root]:
+    return {
+        row["path"]: Root(row["path"], bool(row["include_content"]),
+                          row["device"], row["inode"])
+        for row in conn.execute("SELECT path, include_content, device, inode FROM roots")
+    }
+
+
 class RootEventAdapter:
     """Nonblocking watch on 1–16 existing explicit roots, closed on failure.
 
@@ -121,11 +129,7 @@ class RootEventAdapter:
             # source enumeration or text reads; only open pinned directories.
             with closing(store.connect()) as conn, conn:
                 conn.execute("BEGIN IMMEDIATE")
-                registry = {
-                    row["path"]: Root(row["path"], bool(row["include_content"]),
-                                      row["device"], row["inode"])
-                    for row in conn.execute("SELECT path, include_content, device, inode FROM roots")
-                }
+                registry = _read_grants(conn)
                 if any(p not in registry for p in self._roots):
                     raise ValueError("Watch root is not an existing indexed grant")
                 self._grants = tuple(registry[p] for p in self._roots)
@@ -157,7 +161,8 @@ class RootEventAdapter:
             raise
 
     def _validate(self) -> None:
-        registry = {r.path: r for r in self._store.roots()}
+        with closing(self._store.connect()) as conn:
+            registry = _read_grants(conn)
         for grant in self._grants:
             if registry.get(grant.path) != grant or not self._store.root_is_current(grant):
                 raise WatchInvalidated("Watch grant or root identity changed")
