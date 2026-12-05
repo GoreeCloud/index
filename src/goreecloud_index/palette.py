@@ -32,6 +32,7 @@ def collect_hits(
     mode: str = "all",
     *,
     applications: list[Application] | None = None,
+    recent_ids: tuple[str, ...] = (),
 ) -> list[PaletteHit]:
     """Return bounded inert result metadata; activation is a separate consent step.
 
@@ -50,7 +51,7 @@ def collect_hits(
     hits: list[PaletteHit] = []
     if mode in {"all", "apps"}:
         apps = applications if applications is not None else list_applications()
-        for app in rank_applications(apps, query):
+        for app in rank_applications(apps, query, recent_ids=recent_ids):
             hits.append(PaletteHit("app", app.name,
                                    app.description or "Installed application", app.app_id))
     if mode in {"all", "files"}:

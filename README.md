@@ -567,3 +567,7 @@ The adaptive palette replaces the persistent category strip with a single scope 
 ### Optional selected-result preview
 
 On eligible adaptive layouts at least 620 logical pixels wide with text scaling up to 125%, Preview (Ctrl+Shift+P) opens a side pane using only existing result metadata and registered application icons. Arrow keys or a single click select; double click, Enter or the pane action explicitly activates. Without the preview, existing single-click activation remains. No file contents, thumbnails, new filesystem access, persistent history or network. Preview clears when no matching result remains and hides on constrained layouts. Opaque surfaces remain until compositor blur support is independently qualified.
+
+### Session-only recent applications
+
+Settings > Session suggestions lets you explicitly enable a memory-only list of up to 12 distinct registered application IDs, newest accepted Index launch request first. Default off on every start; clear or disable immediately discards the list. It changes only empty All/Applications suggestions at the next refresh, never nonempty lexical ranking or current selection at launch time. No timestamps, queries, files, clipboard, external activity monitoring, disk history, network or persistent preference. Fallback layouts retain direct controls and an accessible settings entry. A successful launch request is not proof an app opened or was used.

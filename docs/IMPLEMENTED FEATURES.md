@@ -46,3 +46,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Adaptive results-header scope picker and window-local Ctrl+Shift+F shortcut, preserving existing category modes, query, ranked backend and direct-control fallback. Inert examples document existing file filters; no new parser or permissions.
 
 - Opt-in selection-driven metadata preview in the adaptive Qt palette; existing titles/descriptions/paths and native app icons only, explicit activation separate from selection, no file content or new permission. Constrained-display and large-text fallback.
+
+- Opt-in session-only recent application suggestions: maximum 12 distinct exact desktop IDs from accepted Index launches, empty-query ordering only, clear/disable, default off on restart. No persisted history, timestamps, query/file capture, activity monitoring or network.
