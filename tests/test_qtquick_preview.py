@@ -43,6 +43,120 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_session_recent_applications_are_opt_in_bounded_and_ephemeral(self):
+        from goreecloud_index.qtquick_app import IndexBridge
+
+        apps = [Application(f"app{i:02d}.desktop", f"App {i:02d}", "Fixture")
+                for i in range(35)]
+        bridge = IndexBridge(self.store, applications=apps)
+        self.assertFalse(bridge.recentEnabled)
+        self.assertEqual(bridge.recentCount, 0)
+        with patch("goreecloud_index.qtquick_app.launch_qt_application") as launch:
+            bridge.activate(0)
+            launch.assert_called_once_with("app00.desktop")
+            self.assertEqual(bridge.recentCount, 0)
+            bridge.setRecentEnabled(True)
+            for i in range(22, 35):
+                bridge.refresh(f"App {i:02d}", "apps")
+                bridge.activate(0)
+            self.assertEqual(bridge.recentCount, 12)
+            bridge.refresh("App 29", "apps")
+            bridge.activate(0)
+            self.assertEqual(bridge.recentCount, 12)
+            bridge.refresh("", "all")
+            self.assertEqual(bridge.results[0]["value"], "app29.desktop")
+            self.assertEqual(sum(h["recent"] == "yes" for h in bridge.results), 12)
+            self.assertEqual(len([h for h in bridge.results if h["kind"] == "app"]), 25)
+            self.assertEqual(bridge.results[1]["value"], "app34.desktop")
+            before = list(bridge.results)
+            bridge.activate(2)
+            self.assertEqual(bridge.results, before)
+            bridge.refresh("App 01", "apps")
+            self.assertEqual(bridge.results[0]["value"], "app01.desktop")
+            self.assertEqual(bridge.results[0]["recent"], "")
+            launch.side_effect = RuntimeError("Rejected launch")
+            bridge.activate(0)
+            bridge.refresh("", "apps")
+            self.assertNotIn("app01.desktop", [h["value"] for h in bridge.results if h["recent"] == "yes"])
+            self.assertEqual(bridge.recentCount, 12)
+            bridge.clearRecent()
+            self.assertTrue(bridge.recentEnabled)
+            self.assertEqual(bridge.recentCount, 0)
+            self.assertEqual(bridge.results[0]["value"], "app00.desktop")
+            launch.side_effect = None
+            bridge.activate(0)
+            self.assertEqual(bridge.recentCount, 1)
+            bridge.setRecentEnabled(False)
+            self.assertEqual(bridge.recentCount, 0)
+            self.assertFalse(any(h["recent"] for h in bridge.results))
+        restarted = IndexBridge(self.store, applications=apps)
+        self.assertFalse(restarted.recentEnabled)
+        self.assertEqual(restarted.recentCount, 0)
+        self.assertEqual(self.store.roots(), [])
+
+    def test_recent_settings_controls_and_group_label(self):
+        from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer
+        from PySide6.QtGui import QAccessible
+        from PySide6.QtQml import QQmlApplicationEngine
+        from goreecloud_index.qtquick_app import IndexBridge
+        with patch("goreecloud_index.qtquick_app._qt_screen_sizes",
+                   return_value=[(1920, 1080)]):
+            bridge = IndexBridge(self.store, applications=[
+                Application("alpha.desktop", "Alpha", "Fixture"),
+                Application("zeta.desktop", "Zeta", "Fixture")])
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(100, loop.quit)
+            loop.exec()
+        def obj(name):
+            result = window.findChild(QObject, name)
+            self.assertIsNotNone(result, name)
+            return result
+        def press(name):
+            QAccessible.queryAccessibleInterface(obj(name)).actionInterface().doAction("Press")
+            settle()
+        try:
+            window.setProperty("suggestionsRequested", True)
+            settle()
+            press("indexSettingsButton")
+            self.assertFalse(bridge.recentEnabled)
+            self.assertFalse(obj("indexRecentClear").property("enabled"))
+            press("indexRecentToggle")
+            self.assertTrue(bridge.recentEnabled)
+            press("indexSettingsClose")
+            with patch("goreecloud_index.qtquick_app.launch_qt_application") as launch:
+                query = obj("indexSearchField")
+                query.setProperty("text", "Zeta")
+                settle()
+                bridge.activate(0)
+                launch.assert_called_once_with("zeta.desktop")
+                query.setProperty("text", "")
+                settle()
+                self.assertEqual(bridge.results[0]["value"], "zeta.desktop")
+                row = next(r for r in obj("indexResults").property("contentItem").childItems()
+                           if r.objectName() == "indexResultItem0")
+                self.assertEqual(row.property("groupLabel"), "Recent applications")
+                press("indexSettingsButton")
+                self.assertTrue(obj("indexRecentClear").property("enabled"))
+                press("indexRecentClear")
+                self.assertEqual(bridge.recentCount, 0)
+                press("indexRecentToggle")
+                self.assertFalse(bridge.recentEnabled)
+                press("indexSettingsClose")
+                self.assertEqual(bridge.results[0]["value"], "alpha.desktop")
+            window.setWidth(390)
+            settle()
+            self.assertTrue(obj("indexSettingsButton").property("visible"))
+        finally:
+            window.close()
+            del engine
+
     def test_opt_in_preview_uses_only_current_result_metadata(self):
         from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer, Qt
         from PySide6.QtGui import QAccessible

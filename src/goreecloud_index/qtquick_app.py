@@ -48,6 +48,7 @@ class IndexBridge(QObject):
     busyChanged = Signal()
     appearanceChanged = Signal()
     darkChanged = Signal()
+    recentChanged = Signal()
     chooseFolder = Signal()
     _scanDone = Signal(str)
 
@@ -69,6 +70,9 @@ class IndexBridge(QObject):
         self._query = ""
         self._mode = "all"
         self._portal_running = False
+        # Deliberately ephemeral, default-off, bounded exact desktop IDs.
+        self._recent_enabled = False
+        self._recent_ids: list[str] = []
         self._scanDone.connect(self._finish_scan)
         self._scan_cancel = threading.Event()
         self._scan_thread: threading.Thread | None = None
@@ -115,6 +119,37 @@ class IndexBridge(QObject):
     @Property(str, notify=appearanceChanged)
     def appearance(self):
         return self._appearance
+
+    @Property(bool, notify=recentChanged)
+    def recentEnabled(self):
+        return self._recent_enabled
+
+    @Property(int, notify=recentChanged)
+    def recentCount(self):
+        return len(self._recent_ids)
+
+    @Slot(bool)
+    def setRecentEnabled(self, enabled: bool) -> None:
+        if self._recent_enabled == enabled:
+            return
+        self._recent_enabled = enabled
+        self._recent_ids.clear()
+        self.recentChanged.emit()
+        self.refresh(self._query, self._mode)
+
+    @Slot()
+    def clearRecent(self) -> None:
+        self._recent_ids.clear()
+        self.recentChanged.emit()
+        self.refresh(self._query, self._mode)
+
+    def _remember_launch(self, app_id: str) -> None:
+        if not self._recent_enabled or not valid_app_id(app_id) or app_id not in self._icon_names:
+            return
+        self._recent_ids = ([app_id] + [old for old in self._recent_ids if old != app_id])[:12]
+        # Do not reorder the currently selected result at activation time.
+        # The next normal refresh/suggestions opening applies recency.
+        self.recentChanged.emit()
 
     @Property(bool, notify=darkChanged)
     def dark(self):
@@ -239,10 +274,12 @@ class IndexBridge(QObject):
     def refresh(self, query: str, mode: str) -> None:
         self._query, self._mode = query, mode
         try:
+            recent = tuple(self._recent_ids) if self._recent_enabled and not query.strip() else ()
             self._results = [
-                dict(hit.as_dict(), iconData=self._app_icon(hit.value) if hit.kind == "app" else "")
+                dict(hit.as_dict(), iconData=self._app_icon(hit.value) if hit.kind == "app" else "",
+                     recent="yes" if hit.kind == "app" and hit.value in recent else "")
                 for hit in collect_hits(
-                    self._store, query, mode, applications=self._applications
+                    self._store, query, mode, applications=self._applications, recent_ids=recent
                 )
             ]
         except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
@@ -258,6 +295,7 @@ class IndexBridge(QObject):
         try:
             if hit["kind"] == "app":
                 launch_qt_application(hit["value"])
+                self._remember_launch(hit["value"])
                 self._set_status("Requested installed application launch")
             elif hit["kind"] == "file":
                 if self._portal_running:

@@ -48,8 +48,12 @@ ApplicationWindow {
         if (kind === "file") return "Files"
         return "Actions"
     }
-    function startsGroup(i, kind) {
-        return i === 0 || resultGroup(indexBackend.results[i - 1].kind) !== resultGroup(kind)
+    function groupForHit(hit) {
+        return hit.kind === "app" && hit.recent === "yes"
+            ? "Recent applications" : resultGroup(hit.kind)
+    }
+    function startsGroup(i, hit) {
+        return i === 0 || groupForHit(indexBackend.results[i - 1]) !== groupForHit(hit)
     }
     height: !adaptivePalette || dialogOpen || indexBackend.busy ? indexBackend.startupHeight
         : compactIdle ? Math.max(128, Math.round(118 * textScale))
@@ -102,6 +106,7 @@ ApplicationWindow {
     }
     function showSuggestions() {
         suggestionsRequested = true; selected = 0
+        indexBackend.refresh(query.text, mode)
         query.forceActiveFocus()
     }
     function collapsePalette() {
@@ -127,7 +132,7 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+L"]; onActivated: query.forceActiveFocus() }
     Shortcut {
         sequences: ["Ctrl+,"]
-        enabled: win.consolidatedSettings && !win.dialogOpen
+        enabled: !win.dialogOpen
         onActivated: settingsDialog.open()
     }
     Shortcut {
@@ -348,10 +353,10 @@ ApplicationWindow {
                     required property int index
                     id: resultEntry
                     objectName: "indexResultItem" + index
-                    readonly property string groupLabel: win.resultGroup(modelData.kind)
+                    readonly property string groupLabel: win.groupForHit(modelData)
                     readonly property bool groupStart: win.contextualGroups
                         && index >= 0 && index < indexBackend.results.length
-                        && win.startsGroup(index, modelData.kind)
+                        && win.startsGroup(index, modelData)
                     readonly property real groupHeight: groupStart
                         ? Math.round(18 * win.textScale + 10) : 0
                     width: hits.width; height: win.resultRowHeight + groupHeight
@@ -428,7 +433,8 @@ ApplicationWindow {
                         }
                         Text {
                             visible: !win.contextualGroups
-                            text: modelData.kind === "app" ? "Application" : modelData.kind === "file" ? "File" : "Action"
+                            text: modelData.kind === "app" ? (modelData.recent === "yes" ? "Recent" : "Application")
+                                : modelData.kind === "file" ? "File" : "Action"
                             font.pixelSize: Math.round((10) * win.textScale); font.bold: false
                             textFormat: Text.PlainText
                             color: win.selected === index ? win.onAccentSurface : win.secondary
@@ -571,12 +577,11 @@ ApplicationWindow {
                 }
                 CloudButton {
                     objectName: "indexSettingsButton"
-                    visible: win.consolidatedSettings
-                    uiTokens: win; text: "Settings"
+                    uiTokens: win; text: win.consolidatedSettings ? "Settings" : "…"
                     Accessible.name: "Index settings"
-                    Accessible.description: "Folder permissions and local appearance. Control plus comma."
+                    Accessible.description: "Folder permissions, appearance and session suggestions. Control plus comma."
                     onClicked: settingsDialog.open()
-                    Layout.preferredWidth: Math.max(88, implicitWidth)
+                    Layout.preferredWidth: win.consolidatedSettings ? Math.max(88, implicitWidth) : 34
                 }
             }
             RowLayout {
@@ -683,7 +688,7 @@ ApplicationWindow {
         modal: true; focus: true; title: "Index settings"
         anchors.centerIn: Overlay.overlay
         width: Math.min(win.width - 24, 360)
-        height: Math.min(win.height - 24, Math.round(300 * win.textScale))
+        height: Math.min(win.height - 24, Math.round(410 * win.textScale))
         padding: 16
         header: null
         background: Rectangle { radius: 20; color: win.surface; border.color: win.outline }
@@ -733,6 +738,35 @@ ApplicationWindow {
                     text: "Appearance"
                     Accessible.description: "Choose local Light, Dark or Auto appearance"
                     onClicked: { themeDialog.open(); settingsDialog.close() }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Session suggestions"
+                    font.bold: true; font.pixelSize: Math.round(13 * win.textScale)
+                    color: win.foreground; wrapMode: Text.WordWrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Off by default. If enabled, remember up to 12 app launch requests made through Index until it closes. No queries, files, timestamps or disk history."
+                    color: win.secondary; wrapMode: Text.WordWrap; textFormat: Text.PlainText
+                    font.pixelSize: Math.round(12 * win.textScale)
+                }
+                CloudButton {
+                    objectName: "indexRecentToggle"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: indexBackend.recentEnabled ? "Turn off recent apps" : "Enable recent apps"
+                    Accessible.description: indexBackend.recentEnabled ? "Turn off and clear session recent applications" : "Opt in to session-only recent applications"
+                    onClicked: {
+                        win.selected = 0
+                        indexBackend.setRecentEnabled(!indexBackend.recentEnabled)
+                    }
+                }
+                CloudButton {
+                    objectName: "indexRecentClear"
+                    Layout.fillWidth: true; uiTokens: win
+                    text: "Clear recent apps (" + indexBackend.recentCount + ")"
+                    enabled: indexBackend.recentCount > 0
+                    onClicked: { win.selected = 0; indexBackend.clearRecent() }
                 }
             }
         }

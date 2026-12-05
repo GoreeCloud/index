@@ -19,18 +19,24 @@ class Application:
 
 def rank_applications(
     applications: Iterable[Application], query: str, limit: int = 25,
+    *, recent_ids: tuple[str, ...] = (),
 ) -> list[Application]:
     """Rank local registry metadata, retaining the existing substring match set.
 
     Exact names outrank name prefixes, name word starts, name substrings,
     description matches, and legacy matches spanning name and description.
-    No usage history, filesystem reads, shell execution or network access.
+    An explicitly supplied bounded session-only ID list may order empty
+    suggestions. Nonempty queries always retain lexical relevance.
+    No filesystem reads, shell execution or network access.
     """
     if not 1 <= limit <= 25:
         raise ValueError("Application result limit must be between 1 and 25")
     if len(query) > MAX_QUERY_CHARS:
         return []
     needle = query.strip().casefold()
+    if len(recent_ids) > 12:
+        raise ValueError("Too many recent application IDs")
+    recent_order = {app_id: i for i, app_id in enumerate(recent_ids)} if not needle else {}
 
     def candidates():
         for app in applications:
@@ -51,7 +57,7 @@ def rank_applications(
                 tier = 5
             else:
                 continue
-            yield (tier, name, app.app_id), app
+            yield (tier, recent_order.get(app.app_id, 12), name, app.app_id), app
 
     # Bound intermediate ranking storage by the result limit. The registry
     # order is not a relevance signal; a late exact match must still win.
