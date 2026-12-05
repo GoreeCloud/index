@@ -7,11 +7,26 @@ fields, new permissions, file opening, or enumeration outside Gio AppInfo.
 from __future__ import annotations
 
 import json
+import re
 import sys
 
 from .apps import _gio, launch_application, list_applications
 
 MAX_APPS = 1024
+MAX_ICON_NAMES = 4
+_ICON_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}", re.ASCII)
+
+
+def valid_icon_name(value: object) -> bool:
+    """Only opaque theme identifiers; never file paths, URIs or traversal."""
+    return isinstance(value, str) and _ICON_NAME.fullmatch(value) is not None
+
+
+def themed_icon_names(icon: object) -> list[str]:
+    Gio = _gio()
+    if not isinstance(icon, Gio.ThemedIcon):
+        return []
+    return [name for name in icon.get_names() if valid_icon_name(name)][:MAX_ICON_NAMES]
 
 
 def valid_app_id(app_id: object) -> bool:
@@ -37,6 +52,7 @@ def main(argv: list[str] | None = None) -> int:
                     "app_id": app.app_id,
                     "name": app.name[:256],
                     "description": app.description[:512],
+                    "icon_names": themed_icon_names(app.icon),
                 })
                 if len(entries) >= MAX_APPS:
                     break

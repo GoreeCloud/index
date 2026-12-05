@@ -33,7 +33,8 @@ class QtSystemGioBridgeTests(unittest.TestCase):
                 "Comment=Offline fixture, never execute\n"
                 "Exec=/bin/false\n"
                 "Terminal=false\n"
-                "NoDisplay=false\n",
+                "NoDisplay=false\n"
+                "Icon=synthetic-editor\n",
                 encoding="utf-8",
             )
             # The external Gio subprocess reads only these temporary XDG
@@ -50,7 +51,22 @@ class QtSystemGioBridgeTests(unittest.TestCase):
         self.assertEqual(result[0].app_id, "com.goreecloud.Synthetic.desktop")
         self.assertEqual(result[0].name, "GoreeCloud Synthetic Test")
         self.assertIn("never execute", result[0].description)
-        self.assertIsNone(result[0].icon)
+        self.assertIsInstance(result[0].icon, tuple)
+        self.assertEqual(result[0].icon[0], "synthetic-editor")
+
+    def test_icon_metadata_is_optional_and_path_free(self):
+        import json
+        for names in (["/tmp/secret.png"], ["https://example.test/a"], ["../secret"],
+                      ["file:secret"], ["bad name"], ["a"] * 5, [123], None):
+            with self.subTest(names=names):
+                payload = {"apps": [{"app_id": "safe.desktop", "name": "Safe",
+                                      "description": "", "icon_names": names}]}
+                with patch.object(qt_gio, "_call_system_gio", return_value=payload):
+                    self.assertIsNone(qt_gio.list_qt_applications()[0].icon)
+        for name in ("org.gnome.Calculator", "accessories-calculator", "foo_bar"):
+            self.assertTrue(gio_apps_helper.valid_icon_name(name))
+        for name in ("", ".", "..", "a/b", "a\\\\b", "a" * 129, "x\n"):
+            self.assertFalse(gio_apps_helper.valid_icon_name(name))
 
     def test_system_helper_never_uses_shell_or_python_environment(self):
         fake = SimpleNamespace(

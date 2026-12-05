@@ -533,3 +533,7 @@ The in-memory `DirtyRootQueue` accepts exact root identifiers from a future loca
 ### Qt palette refinement
 
 The installed Qt preview presents the canonical tagline, a single segmented scope track, and compact flat result rows. Only the current selection is highlighted; other rows remain transparent with subtle separators. Generic pseudo-application icons are removed rather than representing every app with the same inaccurate glyph. Existing keyboard selection, accessible result actions, permissions and Lagoon accent remain unchanged. Actual app-specific themed icons remain a separate integration.
+
+### Native application icons
+
+Qt application results use bounded named Gio theme identifiers, resolved by the native Qt icon theme to small in-memory PNGs. File-backed icons and arbitrary paths/URLs are ignored; missing icons remain text-only. No icon cache is persisted, no remote fetch is performed, and application activation still uses the existing exact desktop ID. The session cache is capped at 128 entries; native theme asset parsing remains part of the local Qt trust boundary.

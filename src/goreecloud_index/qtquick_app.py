@@ -7,18 +7,21 @@ metadata-first consent and inode-pinned desktop portal. No telemetry/network.
 
 from __future__ import annotations
 
+import base64
 import os
 import sqlite3
+from collections import OrderedDict
 import sys
 import threading
 
-from PySide6.QtCore import Property, QObject, QUrl, Qt, Signal, Slot, qVersion
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QBuffer, QIODevice, Property, QObject, QUrl, Qt, Signal, Slot, qVersion
+from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 
 from .apps import Application
 from .qt_gio import launch_qt_application, list_qt_applications
+from .gio_apps_helper import MAX_ICON_NAMES, valid_icon_name
 from .palette import PaletteHit, collect_hits
 from .qt_portal import cancel_pending_qt_portals, request_open_qt_fd
 from .qt_runtime import APPROVED_QT_RUNTIME, qml_entrypoint
@@ -56,6 +59,8 @@ class IndexBridge(QObject):
             _qt_screen_sizes(), preferred_size=(660, 488)
         )
         self._applications = applications if applications is not None else list_qt_applications()
+        self._icon_names = {app.app_id: app.icon for app in self._applications}
+        self._icon_cache: OrderedDict[tuple, str] = OrderedDict()
         self._results: list[dict[str, str]] = []
         self._roots: list[dict[str, object]] = []
         self._status = "Local only · clipboard history off"
@@ -188,12 +193,45 @@ class IndexBridge(QObject):
                 self.resultsChanged.emit()
             self._set_status("Index permissions unavailable; cached file hits hidden")
 
+    def _app_icon(self, app_id: str) -> str:
+        """Resolve only registered theme names to bounded in-memory PNGs.
+
+        No desktop-entry paths, arbitrary image URLs, disk cache, or file
+        preview. Native Qt theme loading handles local installed theme assets.
+        """
+        names = self._icon_names.get(app_id)
+        if (not isinstance(names, tuple) or not 0 < len(names) <= MAX_ICON_NAMES
+                or not all(valid_icon_name(name) for name in names)):
+            return ""
+        key = (QIcon.themeName(), QIcon.fallbackThemeName(), names)
+        if key in self._icon_cache:
+            self._icon_cache.move_to_end(key)
+            return self._icon_cache[key]
+        value = ""
+        for name in names:
+            if not QIcon.hasThemeIcon(name):
+                continue
+            pixmap = QIcon.fromTheme(name).pixmap(48, 48)
+            if pixmap.isNull() or pixmap.width() > 96 or pixmap.height() > 96:
+                continue
+            buffer = QBuffer()
+            if buffer.open(QIODevice.OpenModeFlag.WriteOnly) and pixmap.save(buffer, "PNG"):
+                data = bytes(buffer.data())
+                if 0 < len(data) <= 65536:
+                    value = "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+                    break
+        self._icon_cache[key] = value
+        if len(self._icon_cache) > 128:
+            self._icon_cache.popitem(last=False)
+        return value
+
     @Slot(str, str)
     def refresh(self, query: str, mode: str) -> None:
         self._query, self._mode = query, mode
         try:
             self._results = [
-                hit.as_dict() for hit in collect_hits(
+                dict(hit.as_dict(), iconData=self._app_icon(hit.value) if hit.kind == "app" else "")
+                for hit in collect_hits(
                     self._store, query, mode, applications=self._applications
                 )
             ]
