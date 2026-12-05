@@ -43,6 +43,78 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_opt_in_preview_uses_only_current_result_metadata(self):
+        from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer, Qt
+        from PySide6.QtGui import QAccessible
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtTest import QTest
+        from goreecloud_index.qtquick_app import IndexBridge
+
+        root = self.store.add_root(self.root)
+        scan_root(self.store, root)
+        with patch("goreecloud_index.qtquick_app._qt_screen_sizes",
+                   return_value=[(1920, 1080)]):
+            bridge = IndexBridge(self.store, applications=[
+                Application("report.desktop", "Report Editor", "Synthetic app")])
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(100, loop.quit)
+            loop.exec()
+        def obj(name):
+            result = window.findChild(QObject, name)
+            self.assertIsNotNone(result, name)
+            return result
+        def press(name):
+            QAccessible.queryAccessibleInterface(obj(name)).actionInterface().doAction("Press")
+            settle()
+        try:
+            query = obj("indexSearchField")
+            query.setProperty("text", "report")
+            settle()
+            self.assertTrue(window.property("previewAvailable"))
+            self.assertFalse(obj("indexPreviewPane").property("visible"))
+            self.assertEqual([h["kind"] for h in bridge.results], ["app", "file"])
+            with patch("goreecloud_index.qtquick_app.launch_qt_application") as launch, patch(
+                    "goreecloud_index.qtquick_app.request_open_qt_fd") as portal:
+                press("indexPreviewToggle")
+                self.assertTrue(obj("indexPreviewPane").property("visible"))
+                self.assertEqual(obj("indexPreviewTitle").property("text"), "Report Editor")
+                window.setProperty("selected", 1)
+                settle()
+                self.assertEqual(obj("indexPreviewTitle").property("text"), self.fixture.name)
+                self.assertEqual(obj("indexPreviewDetail").property("text"), str(self.fixture))
+                self.assertNotIn("only-opt-in-canary", obj("indexPreviewDetail").property("text"))
+                launch.assert_not_called()
+                portal.assert_not_called()
+                query.setProperty("text", "name:report")
+                settle()
+                self.assertEqual(len(bridge.results), 1)
+                self.assertEqual(obj("indexPreviewTitle").property("text"), self.fixture.name)
+                query.setProperty("text", "name:report min-size:bad")
+                settle()
+                self.assertFalse(obj("indexPreviewPane").property("visible"))
+                self.assertEqual(obj("indexPreviewTitle").property("text"), "")
+                query.setProperty("text", "report")
+                settle()
+                self.assertEqual(obj("indexPreviewTitle").property("text"), "Report Editor")
+                press("indexPreviewActivate")
+                launch.assert_called_once_with("report.desktop")
+                portal.assert_not_called()
+            window.setWidth(390)
+            settle()
+            self.assertFalse(obj("indexPreviewPane").property("visible"))
+            self.assertFalse(obj("indexPreviewToggle").property("visible"))
+            self.assertFalse(self.store.roots()[0].include_content)
+        finally:
+            window.close()
+            del engine
+
     def test_adaptive_scope_picker_preserves_query_and_filters(self):
         from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer, Qt
         from PySide6.QtGui import QAccessible

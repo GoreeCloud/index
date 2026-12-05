@@ -44,3 +44,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Adaptive palette Settings entry and window-local Ctrl+, menu shortcut, using existing rounded controls and explicit permission/appearance dialogs; small-display/large-text direct-control fallback retained. No grant or preference mutation simply by opening the menu.
 
 - Adaptive results-header scope picker and window-local Ctrl+Shift+F shortcut, preserving existing category modes, query, ranked backend and direct-control fallback. Inert examples document existing file filters; no new parser or permissions.
+
+- Opt-in selection-driven metadata preview in the adaptive Qt palette; existing titles/descriptions/paths and native app icons only, explicit activation separate from selection, no file content or new permission. Constrained-display and large-text fallback.
