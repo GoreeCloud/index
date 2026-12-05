@@ -29,7 +29,7 @@ software or modifies the system configuration.
 ## First-party package integrity inventory (unsigned)
 
 The standard-library-only `tools/package_manifest.py` verifies that the
-`.deb` contains exactly the allowlisted 16 original source, desktop,
+`.deb` contains exactly the allowlisted 28 source, resource, desktop,
 executable and license/README payload files. It rejects non-regular files,
 unexpected or duplicate entries, non-root archive ownership, unapproved
 modes, oversized payloads, and symlinked input packages. It records
@@ -140,3 +140,7 @@ An isolated first-party fake portal receives the actual SCM_RIGHTS Unix fd
 and verifies the file identity under a same-path replacement, including
 accept/cancel/reject/error outcomes. This is not real-compositor or external
 handler acceptance, nor is the package signed or a Stable release.
+
+## Package completeness regression
+
+The build allowlist now includes the native event adapter, dirty-root queue and foreground watch session. The extracted-package test independently compares all non-cache files under the first-party source module to the extracted module (paths and bytes), then exercises the actual finite watch CLI against a disposable authorized fixture. This closes the omission missed by the shared build/manifest allowlist. It does not make the unsigned GTK-default package a Qt-primary release or a signed distribution.

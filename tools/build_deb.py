@@ -20,6 +20,7 @@ MODULE_FILES = (
     "config.py", "portal.py", "scanner.py", "search.py", "storage.py", "ui.py",
     "windowing.py", "palette.py", "qtquick_app.py", "qt_portal.py",
     "qt_gio.py", "gio_apps_helper.py", "qt_runtime.py", "index.css",
+    "linux_events.py", "reconcile.py", "watch.py",
 )
 QTQUICK_FILES = ("Main.qml", "CloudButton.qml")
 BIN_SCRIPT = """#!/usr/bin/python3
