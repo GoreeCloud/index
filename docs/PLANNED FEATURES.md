@@ -11,4 +11,4 @@ My planned features are not implementation claims. The authoritative plan is Gor
 
 Release acceptance requires actual installation, representative real desktops, security, accessibility, distribution rights, signed artifacts and measured performance. See [roadmap](ROADMAP.md).
 
-Initial filename and byte-range filters are implemented; date filters, richer query language and live metadata remain planned.
+Initial filename, byte-range and UTC modification-date filters are implemented in development source; richer query language and live metadata remain planned.

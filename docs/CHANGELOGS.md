@@ -12,3 +12,5 @@ Status: v0.1.0 development preview; no signed Stable installer or release is rep
 - See [migration history](LINUX_UI_MIGRATION.md) and [README](../README.md) for prior consent, portal, scan, packaging and GUI milestones. No unsupported version or release dates are inferred.
 
 - Added literal filename and inclusive byte-range metadata filters; explicit file filters scope All results, with strict invalid/conflicting input rejection. No schema or dependency changes.
+
+- Added strict UTC modification-date range filters and synthetic boundary, invalid-input, palette scope, stale metadata and revocation tests; no schema/dependency changes.
