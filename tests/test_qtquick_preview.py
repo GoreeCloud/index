@@ -43,6 +43,80 @@ class QtQuickPreviewTests(unittest.TestCase):
             Application("synthetic.desktop", "Synthetic Editor", "Local test app"),
         ])
 
+    def test_consolidated_settings_routes_without_grants_or_query_changes(self):
+        from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer, Qt
+        from PySide6.QtGui import QAccessible
+        from PySide6.QtQml import QQmlApplicationEngine
+        from PySide6.QtTest import QTest
+        from goreecloud_index.qtquick_app import IndexBridge
+
+        with patch("goreecloud_index.qtquick_app._qt_screen_sizes",
+                   return_value=[(1920, 1080)]):
+            bridge = IndexBridge(self.store, applications=[
+                Application("synthetic.desktop", "Synthetic Editor", "Offline fixture")])
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("indexBackend", bridge)
+        engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] /
+                                         "src/goreecloud_index/qtquick/Main.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        def settle():
+            loop = QEventLoop()
+            QTimer.singleShot(100, loop.quit)
+            loop.exec()
+        def obj(name):
+            result = window.findChild(QObject, name)
+            self.assertIsNotNone(result, name)
+            return result
+        def press(name):
+            action = QAccessible.queryAccessibleInterface(obj(name)).actionInterface()
+            self.assertIn("Press", action.actionNames())
+            action.doAction("Press")
+            settle()
+        try:
+            settle()
+            self.assertTrue(window.property("consolidatedSettings"))
+            self.assertTrue(window.property("compactIdle"))
+            search = obj("indexSearchField")
+            settings = obj("indexSettingsDialog")
+            search.forceActiveFocus()
+            window.requestActivate()
+            settle()
+            QTest.keyClick(window, Qt.Key_Comma, Qt.ControlModifier)
+            settle()
+            self.assertTrue(settings.property("visible"))
+            self.assertFalse(window.property("compactIdle"))
+            self.assertTrue(obj("indexSettingsFolders").property("activeFocus"))
+            press("indexSettingsClose")
+            self.assertFalse(settings.property("visible"))
+            self.assertTrue(window.property("compactIdle"))
+            self.assertTrue(search.property("activeFocus"))
+            search.setProperty("text", "Synthetic")
+            settle()
+            before = list(bridge.results)
+            self.assertTrue(obj("indexSettingsButton").property("visible"))
+            self.assertFalse(obj("foldersButton").property("visible"))
+            self.assertFalse(obj("indexAppearanceButton").property("visible"))
+            press("indexSettingsButton")
+            self.assertTrue(settings.property("visible"))
+            press("indexSettingsFolders")
+            self.assertFalse(settings.property("visible"))
+            self.assertTrue(obj("indexFoldersDialog").property("visible"))
+            self.assertFalse(obj("indexRescanButton").property("enabled"))
+            press("indexFoldersClose")
+            press("indexSettingsButton")
+            press("indexSettingsAppearance")
+            self.assertFalse(settings.property("visible"))
+            self.assertTrue(obj("indexThemeDialog").property("visible"))
+            press("indexThemeClose")
+            self.assertEqual(search.property("text"), "Synthetic")
+            self.assertEqual(bridge.results, before)
+            self.assertEqual(self.store.roots(), [])
+            self.assertEqual(bridge.appearance, "light")
+        finally:
+            window.close()
+            del engine
+
     def test_contextual_groups_preserve_rank_and_activation_indices(self):
         from PySide6.QtCore import QObject, QUrl, QEventLoop, QTimer
         from PySide6.QtQml import QQmlApplicationEngine
@@ -187,10 +261,11 @@ class QtQuickPreviewTests(unittest.TestCase):
                 return window.findChild(QObject, name)
             search = obj("indexSearchField")
             results = obj("indexResults")
-            folders = obj("foldersButton")
+            settings = obj("indexSettingsButton" if window.property("consolidatedSettings")
+                           else "foldersButton")
             self.assertEqual(search.property("font").pixelSize(), 24)
             self.assertLess(search.mapToScene(QPointF(0, 0)).y(), 70)
-            self.assertGreater(folders.mapToScene(QPointF(0, 0)).y(),
+            self.assertGreater(settings.mapToScene(QPointF(0, 0)).y(),
                                results.mapToScene(QPointF(0, 0)).y())
             window.setProperty("mode", "actions")
             search.setProperty("text", "2+3")
