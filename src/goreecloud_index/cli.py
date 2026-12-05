@@ -8,7 +8,7 @@ import sqlite3
 import sys
 
 from .calculator import calculate
-from .scanner import scan_all, scan_root
+from .scanner import scan_all, scan_root, scan_selected, MAX_SELECTED_ROOTS
 from .search import search_files
 from .storage import IndexStore
 
@@ -68,8 +68,10 @@ def build_parser() -> argparse.ArgumentParser:
     modes.add_argument("--metadata-only", action="store_true", help="Immediately purge stored text")
     scan = commands.add_parser("scan", help="Refresh configured index roots")
     scan.add_argument("--json", action="store_true", help="Machine-readable root scan reports")
+    scan.add_argument("--root", action="append", metavar="DIRECTORY",
+                      help=f"Refresh only this existing indexed root; repeat up to {MAX_SELECTED_ROOTS} times")
     search = commands.add_parser("search", help="Search the local index")
-    search.add_argument("query", nargs="*", help="Terms and kind:/ext:/path:/name:/min-size:/max-size: filters")
+    search.add_argument("query", nargs="*", help="Terms and kind:/ext:/path:/name:/min-size:/max-size:/modified-from:/modified-before: filters")
     search.add_argument("--json", action="store_true", help="Emit machine-readable results")
     search.add_argument("--limit", type=int, default=30)
     remove = commands.add_parser("remove", help="Forget a root and indexed metadata, not files")
@@ -155,7 +157,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if not report.errors and not report.truncated else 1
             print(f"Text indexing disabled for {root.path}; indexed text purged immediately.")
         elif args.command == "scan":
-            reports = scan_all(store)
+            reports = (scan_selected(store, args.root) if args.root is not None
+                       else scan_all(store))
             # No approved roots means that no refresh occurred.
             no_roots = not reports
             partial = any(report.errors or report.truncated for report in reports)

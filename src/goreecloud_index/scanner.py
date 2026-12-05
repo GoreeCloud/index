@@ -13,7 +13,7 @@ import mimetypes
 import os
 import stat
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -298,8 +298,44 @@ def scan_root(store: IndexStore, root: Root, limit: int = MAX_FILES_PER_ROOT,
     return ScanReport(root.path, count, errors, truncated, removed)
 
 
+MAX_SELECTED_ROOTS = 16
+
+
+def scan_selected(store: IndexStore, paths: Sequence[str | Path], *,
+                  cancel: Callable[[], bool] | None = None) -> list[ScanReport]:
+    """Refresh a bounded explicit subset of existing grants; never add a root.
+
+    Resolve the entire request against the current grant registry before any
+    filesystem scan. Normalize lexically, not via symlinks or globbing, and
+    retain the caller\'s order. Each scan still independently rechecks consent
+    and identity inside its transaction. No path outside the registry is read.
+    """
+    if isinstance(paths, (str, bytes)) or not 1 <= len(paths) <= MAX_SELECTED_ROOTS:
+        raise ValueError(f"Select between 1 and {MAX_SELECTED_ROOTS} indexed roots")
+    normalized = []
+    for path in paths:
+        value = os.fspath(path)
+        if not isinstance(value, str) or not value or "\x00" in value:
+            raise ValueError("Invalid indexed root selector")
+        normalized.append(os.path.abspath(os.path.expanduser(value)))
+    if len(set(normalized)) != len(normalized):
+        raise ValueError("Repeated indexed root selector")
+    if cancel is not None and cancel():
+        raise ScanCanceled("Index scan canceled before selecting roots")
+    registry = {root.path: root for root in store.roots()}
+    if any(path not in registry for path in normalized):
+        raise ValueError("Selected directory is not an existing indexed root")
+    return _scan_roots(store, [registry[path] for path in normalized], cancel=cancel)
+
+
 def scan_all(store: IndexStore, *,
              cancel: Callable[[], bool] | None = None) -> list[ScanReport]:
+    """Refresh all currently configured roots (legacy default behavior)."""
+    return _scan_roots(store, store.roots(), cancel=cancel)
+
+
+def _scan_roots(store: IndexStore, roots: Sequence[Root], *,
+                cancel: Callable[[], bool] | None = None) -> list[ScanReport]:
     """Refresh independent approved roots despite an invalid single root.
 
     A moved, revoked, or inaccessible root raises ValueError from scan_root.
@@ -308,7 +344,7 @@ def scan_all(store: IndexStore, *,
     disguised as isolated path failures.
     """
     reports: list[ScanReport] = []
-    for root in store.roots():
+    for root in roots:
         if cancel is not None and cancel():
             raise ScanCanceled("Index scan canceled before the next root")
         try:

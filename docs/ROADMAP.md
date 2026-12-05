@@ -15,3 +15,5 @@ No calendar deadline or Stable status is implied. [Migration gates](LINUX_UI_MIG
 Initial advanced metadata filters (literal filename, inclusive byte ranges and UTC modification dates) implemented. Bounded synthetic full-scan benchmark and deterministic file-result ties establish a repeatable baseline; incremental indexing, fuzzy retrieval and extraction remain open.
 
 Write-efficient manual rescans are the first incremental-write foundation; event-driven incremental traversal, overflow recovery and background scheduling remain open.
+
+Selected-root reconciliation is available as a bounded core/CLI primitive for a future dirty-root scheduler. Event source, coalescing, overflow fallback, background scheduling and true subtree-level incremental traversal remain open.
