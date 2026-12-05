@@ -17,7 +17,7 @@ from .apps import Application, launch_application, list_applications, rank_appli
 from .portal import request_open_fd
 from .calculator import calculate
 from .scanner import scan_all, scan_root
-from .search import FileResult, search_files
+from .search import FileResult, parse_query, search_files
 from .storage import IndexStore
 from .windowing import palette_startup_size_for_monitors
 
@@ -512,11 +512,20 @@ class IndexApplication(Adw.Application):
         query = self.search_entry.get_text().strip()
         hits: list[Hit] = []
         search_error = ""
-        if self.mode in ("all", "apps"):
+        mode = self.mode
+        if mode == "all":
+            try:
+                if parse_query(query)[1]:
+                    mode = "files"
+            except ValueError:
+                # Let file search report the invalid query; suppress other
+                # result categories instead of silently broadening it.
+                mode = "files"
+        if mode in ("all", "apps"):
             for app in rank_applications(self.apps, query):
                 hits.append(Hit("app", app.name, app.description or "Installed application",
                                 app.app_id, "application-x-executable-symbolic", app))
-        if self.mode in ("all", "files"):
+        if mode in ("all", "files"):
             try:
                 matches = search_files(self.store, query, 40)
             except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
@@ -526,7 +535,7 @@ class IndexApplication(Adw.Application):
                 is_folder = item.mime == "inode/directory"
                 hits.append(Hit("file", item.name, item.path, item.path,
                                 "folder-symbolic" if is_folder else "text-x-generic-symbolic"))
-        if self.mode in ("all", "actions"):
+        if mode in ("all", "actions"):
             result = calculate(query)
             if result is not None:
                 hits.insert(0, Hit("copy", f"= {result}", "Copy calculation to clipboard",

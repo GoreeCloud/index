@@ -53,6 +53,14 @@ class QtQuickPreviewTests(unittest.TestCase):
         self.assertEqual(len(bridge.results), 25)
         self.assertEqual(bridge.results[0]["value"], "exact.desktop")
 
+    def test_all_mode_metadata_filters_do_not_offer_unrelated_actions(self):
+        root = self.store.add_root(self.root)
+        scan_root(self.store, root)
+        self.bridge.refresh("name:report min-size:1", "all")
+        self.assertEqual([hit["kind"] for hit in self.bridge.results], ["file"])
+        self.bridge.refresh("name:index min-size:bad", "all")
+        self.assertEqual(self.bridge.results, [])
+
     def _wait_scan(self):
         from PySide6.QtCore import QEventLoop, QTimer
         loop = QEventLoop()

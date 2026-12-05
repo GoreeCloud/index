@@ -69,7 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan = commands.add_parser("scan", help="Refresh configured index roots")
     scan.add_argument("--json", action="store_true", help="Machine-readable root scan reports")
     search = commands.add_parser("search", help="Search the local index")
-    search.add_argument("query", nargs="*", help="Terms and kind:/ext:/path: filters")
+    search.add_argument("query", nargs="*", help="Terms and kind:/ext:/path:/name:/min-size:/max-size: filters")
     search.add_argument("--json", action="store_true", help="Emit machine-readable results")
     search.add_argument("--limit", type=int, default=30)
     remove = commands.add_parser("remove", help="Forget a root and indexed metadata, not files")

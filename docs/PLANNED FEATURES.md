@@ -10,3 +10,5 @@ My planned features are not implementation claims. The authoritative plan is Gor
 - Windows after Linux qualification; see [Windows roadmap](WINDOWS-ROADMAP.md).
 
 Release acceptance requires actual installation, representative real desktops, security, accessibility, distribution rights, signed artifacts and measured performance. See [roadmap](ROADMAP.md).
+
+Initial filename and byte-range filters are implemented; date filters, richer query language and live metadata remain planned.
