@@ -26,3 +26,5 @@ Evidence: [README](../README.md), [migration](LINUX_UI_MIGRATION.md), [security]
 - Internal native Linux inotify root-event adapter: explicit existing grant scope, descriptor-pinned admission, nonblocking bounded reads, root-only hints, overflow and fail-closed watch/identity/consent changes. Immediate children only; no automatic dispatch or recursive coverage.
 
 - Finite explicit foreground watch preview (`watch --root`): native event routing, existing coalescing, initial/periodic full-root reconciliation and strict admitted grant snapshot checked inside each scan transaction. Cooperative deadline/signal cancellation, fail-closed partial/invalidated stop, aggregate-only report; no daemon, recursive watch or autostart.
+
+- Qt palette refinement: signature tagline, unified scope selector, transparent nonselected result rows and semantic type labels; existing selected-state color, keyboard controls and consent paths retained. No claim of full visual/accessibility acceptance.
